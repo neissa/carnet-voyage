@@ -40,7 +40,7 @@
         ] },
         { "type": "trajet", "id": "vol", "k": "Vol aller", "de": { "heure": "07:10", "lieu": "Paris" }, "duree": "2 h 40", "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
           "qr": "EXEMPLE-BILLET-PARIS-LISBONNE-12A",
-          "liens": [ { "texte": "Réveil à 4 h 15", "alarme": { "h": 4, "m": 15, "message": "Taxi à 5 h" } } ],
+          "liens": [ { "texte": "Rappel dans l'agenda : réveil à 4 h 15", "alarme": { "jour": "2027-05-14", "h": 4, "m": 15, "message": "Réveil : taxi à 5 h" } } ],
           "champs": [ { "id": "ex-note-vol", "label": "Note" } ] }
       ]
     },

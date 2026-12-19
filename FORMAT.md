@@ -33,7 +33,7 @@ d'enregistrement sur le téléphone. Donc :
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
   `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `ordre`, tout ce qui commence par
-  `qr-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
+  `qr-`, `b-`, `billet-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
 
@@ -112,7 +112,7 @@ Chaque bloc a un `type` et peut avoir :
 | `lien` | Rend l'élément touchable (voir « Règles générales »). Un lien `https://www.google.com/maps/dir/…` ouvre l'appli Google Maps sur Android. |
 | `app` | Avec `lien` : nom de paquet Android à ouvrir s'il est installé (`com.vsct.vsc.mobile.horaireetresa.android` pour SNCF Connect, `com.hcom.android` pour Hotels.com), sinon le lien web. |
 | `fenetre` | Avec `lien` : `"meteo"` ou `"aurores"` ouvre la prévision dans un panneau de l'appli (exige `meteo`). |
-| `alarme` | `{ "h", "m", "message" }` : touche pour régler le réveil du téléphone Android à cette heure. |
+| `alarme` | `{ "jour", "h", "m", "message" }` : ouvre Google Agenda avec un rappel prérempli ce jour-là (`AAAA-MM-JJ`, par défaut `debut`) à cette heure. Une page web ne peut pas régler le réveil du téléphone : écrivez aussi l'heure du réveil en clair dans une ligne. |
 | `qr` | Texte à afficher en QR code, en grand, quand on touche l'élément (billet, code d'accès). |
 | `champs` | Champs de saisie sous l'élément (voir ci-dessous). |
 | `id` | Pour y faire un lien. |
@@ -145,6 +145,8 @@ Billets, tous deux facultatifs :
   cas, préférez `wallet` ou un lien vers l'appli du transporteur.
 - `wallet` : lien `https://` d'ajout ou d'ouverture du billet dans Google Wallet ou Apple Wallet, affiché « Ouvrir le
   billet dans Wallet ».
+- Si le bloc a un `id`, l'utilisateur peut aussi ajouter lui-même un billet depuis l'appli (lien Wallet, ou code lu
+  avec l'appareil photo) : donnez donc un `id` à chaque `trajet`.
 
 ### `texte` : une carte de texte libre
 

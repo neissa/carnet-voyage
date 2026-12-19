@@ -339,17 +339,24 @@ const chev = c => `<span class="chev" aria-hidden="true">${c}</span>`;
 // Text lines: a string is a paragraph, {"d": "..."} a grey detail line.
 const lignes = (l = []) => l.map(x => typeof x === 'string' ? `<p>${esc(x)}</p>` : `<p class="d">${esc(x.d)}</p>`).join('');
 const champs = (l = []) => l.map((c, i) => `<label class="note"${i === 0 && c.haut ? ' style="margin-top:0"' : ''}>${esc(c.label)}<textarea id="${esc(c.id)}" rows="${+c.lignes || 1}" placeholder="${esc(c.placeholder || '')}"${c.brut ? ' autocapitalize="off" autocomplete="off" spellcheck="false"' : ''}></textarea></label>`).join('');
-const alarme = ({ h, m = 0, message = '' }) => `intent://#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${+h};i.android.intent.extra.alarm.MINUTES=${+m};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(message)};end`;
+// A web page cannot set the phone's alarm clock (Chrome drops that intent), so "alarme" opens a prefilled
+// Google Calendar reminder: "jour" (default: first day of the stay) at h:m, phone's local time.
+const p2 = n => String(Math.trunc(+n) || 0).padStart(2, '0');
+const alarme = ({ h, m = 0, message = '', jour } = {}) => {
+  const t = `${(/^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : V.debut).replace(/-/g, '')}T${p2(h)}${p2(m)}00`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(message || 'Réveil')}&dates=${t}/${t}`;
+};
+const NOTE_ALARME = 'Ajoute un rappel à l\'agenda. Le réveil lui-même se règle à la main dans l\'appli Horloge.';
 function attrsLien(x) {
-  const href = x.qr ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
-  return `href="${esc(href)}"${x.app ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
+  const href = x.qr || x.billet ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
+  return `href="${esc(href)}"${x.app ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}${x.billet ? ` data-billet="${esc(x.billet)}"` : ''}`;
 }
-const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>`).join('');
+const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>${x.alarme ? `<p class="d">${NOTE_ALARME}</p>` : ''}`).join('');
 function item(it) {
   const corps = kk(it.k) + esc(it.texte ?? it.tel ?? '');
   if (it.lien || it.tel || it.alarme || it.qr) {
     const c = it.k ? '' : chev(/^#/.test(it.lien || '#') || it.alarme || it.fenetre ? '›' : '↗');
-    return `<li class="tap"${id(it)}><a ${attrsLien(it)}>${corps}${c}</a>${dd(it.d)}${champs(it.champs)}</li>`;
+    return `<li class="tap"${id(it)}><a ${attrsLien(it)}>${corps}${c}</a>${dd(it.d || (it.alarme && NOTE_ALARME))}${champs(it.champs)}</li>`;
   }
   return `<li${id(it)}>${corps}${dd(it.d)}${champs(it.champs)}</li>`;
 }
@@ -358,7 +365,9 @@ const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   // "groupes" splits one checklist into titled parts (a packing list by category).
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
-  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${champs(b.champs)}`),
+  // A ticket added on this phone (saved under "billet-<id>") shows like "qr" or "wallet" from the file.
+  trajet: b => { const billet = (b.id && store.get(P + 'billet-' + b.id)) || '', url = /^https:\/\//i.test(billet), qr = b.qr || (!url && billet), wallet = b.wallet || (url && billet);
+    return carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(qr ? [{ texte: 'Afficher le QR code du billet', qr }] : []), ...(wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: wallet }] : []), ...(b.liens || []), ...(b.id ? [{ texte: billet ? 'Changer ou retirer le billet ajouté' : 'Ajouter un billet (QR code ou lien Wallet)', billet: b.id }] : [])])}${champs(b.champs)}`); },
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,
   frise: b => frise(b.etapes || []),
@@ -444,7 +453,9 @@ const partage = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
     <p class="d" id="voyage-etat" aria-live="polite"></p>
     ${V ? `<p class="d">Pour donner « ${esc(V.titre)} » à quelqu'un, avec vos notes, cases cochées, horaires, chambres et Wi-Fi : affichez les QR codes ; sur l'autre téléphone, touchez « Lire un QR code ». Ce voyage s'y ajoute ; s'il y était déjà, il est remplacé, avec ses saisies. Ses autres voyages ne changent pas.</p>
     <div class="move"><button type="button" id="qr-montrer">Afficher les QR codes</button><button type="button" id="qr-lire">Lire un QR code</button></div>
-    <button type="button" class="tint" id="voyage-export">Exporter « ${esc(V.titre)} » (fichier JSON)</button>` : ''}
+    <button type="button" class="tint" id="voyage-export">Exporter « ${esc(V.titre)} » (fichier JSON)</button>
+    <button type="button" class="tint" id="voyage-agenda">Mettre le voyage dans l'agenda</button>
+    <p class="d">Crée un fichier d'agenda (.ics) avec chaque étape des trajets et chaque jour du programme. Ouvrez-le avec Google Agenda pour tout ajouter d'un coup.</p>` : ''}
   </div>`;
 
 function rendre() {
@@ -983,12 +994,63 @@ $('#voyage-import input').addEventListener('change', async e => {
   try { await installer(await f.text()); }
   catch (err) { $('#voyage-etat').textContent = 'Fichier refusé : ' + (err instanceof SyntaxError ? 'ce n\'est pas du JSON valide.' : err.message); }
 });
-$('#voyage-export')?.addEventListener('click', () => {
+function telecharger(nom, type, texte) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(V, null, 2)], { type: 'application/json' }));
-  a.download = (V.id || 'voyage') + '.json';
+  a.href = URL.createObjectURL(new Blob([texte], { type }));
+  a.download = nom;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('#voyage-export')?.addEventListener('click', () => telecharger((V.id || 'voyage') + '.json', 'application/json', JSON.stringify(V, null, 2)));
+
+// ---- Calendar file: every timeline step (exact instant) and every programme day (as shown, with edits and swaps) ----
+// Events: { uid, titre, detail, debut, fin } with debut/fin already in iCalendar form (date, local time, or UTC "…Z").
+// shortcut: lines are not folded at 75 bytes as RFC 5545 asks; Google Calendar reads them anyway. Fold if another agenda refuses the file.
+const icsTexte = t => String(t || '').replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+const ics = (evts, stamp) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Carnet de voyage//FR', ...evts.flatMap(e => ['BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${stamp}`,
+  `DTSTART${e.debut.length === 8 ? ';VALUE=DATE' : ''}:${e.debut}`, `DTEND${e.fin.length === 8 ? ';VALUE=DATE' : ''}:${e.fin}`, `SUMMARY:${icsTexte(e.titre)}`, ...(e.detail ? [`DESCRIPTION:${icsTexte(e.detail)}`] : []), 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n');
+const icsUtc = s => new Date(s).toISOString().replace(/[-:]|\.\d{3}/g, '');
+console.assert(icsUtc('2027-02-12T17:08+01:00') === '20270212T160800Z' && /DTSTART;VALUE=DATE:20270213\r\n.*\r\nSUMMARY:a\\, b\r\n/.test(ics([{ uid: 'u', titre: 'a, b', debut: '20270213', fin: '20270214' }], 'x')), 'agenda : fichier .ics');
+function evenements() {
+  const uid = n => `${encodeURIComponent(idVoyage(V))}-${n}@carnet-voyage`, ymd = d => `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`;
+  const etapes = V.onglets.flatMap(o => o.blocs || []).filter(b => b.type === 'frise').flatMap(b => b.etapes || []).filter(e => !isNaN(Date.parse(e.debut)) && !isNaN(Date.parse(e.fin)));
+  return [
+    ...etapes.map((e, i) => ({ uid: uid('etape' + i), titre: String(e.titre || '').replace(/^\d{1,2}:\d{2}\s+/, ''), detail: e.detail, debut: icsUtc(e.debut), fin: icsUtc(e.fin) })),
+    ...[...document.querySelectorAll('.days > li')].map(li => {
+      const i = +li.dataset.day - 1, j = ymd(dateJour(i)), h = s => s.replace(':', '') + '00';
+      const de = li.querySelector('[id^="debut-"]')?.value, a = li.querySelector('[id^="fin-"]')?.value;
+      return { uid: uid('jour' + (i + 1)), titre: li.querySelector('h3').textContent, detail: (t => t && (t.querySelector('p') ? [...t.querySelectorAll('p')].map(p => p.textContent).join('\n') : t.innerText.trim()))(li.querySelector('.txt')),
+        debut: de ? `${j}T${h(de)}` : j, fin: de ? `${j}T${h(a && a > de ? a : de)}` : ymd(dateJour(i + 1)) };
+    })];
+}
+$('#voyage-agenda')?.addEventListener('click', () => telecharger((V.id || 'voyage') + '.ics', 'text/calendar', ics(evenements(), icsUtc(Date.now()))));
+
+// ---- A ticket added on this phone: a Wallet link, or the text of its code (typed, pasted or read with the camera) ----
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-billet]');
+  if (!a) return;
+  e.preventDefault();
+  const cle = P + 'billet-' + a.dataset.billet, scan = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  ouvrir('Billet', `<label class="note" style="margin:0 16px">Lien Wallet (https://…) ou texte du code du billet<textarea id="b-texte" rows="3" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>
+    ${scan ? '<button type="button" class="tint" id="b-scan">Lire le code du billet avec l\'appareil photo</button><video class="scan" playsinline muted hidden></video>' : ''}
+    <p class="d" id="b-etat" aria-live="polite">Le code est redessiné en QR code : un portique qui attend un autre format (Aztec, PDF417) peut le refuser. Gardez le billet d'origine.</p>
+    <div class="move" style="margin:0 16px"><button type="button" id="b-retirer">Retirer</button><button type="button" id="b-ok">Enregistrer</button></div>`);
+  const champ = $('#b-texte');
+  champ.value = store.get(cle) || '';
+  const finir = v => { if (v) store.set(cle, v); else localStorage.removeItem(cle); location.reload(); };
+  $('#b-ok').addEventListener('click', () => finir(champ.value.trim()));
+  $('#b-retirer').addEventListener('click', () => finir(''));
+  $('#b-scan')?.addEventListener('click', async () => {
+    try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+    catch { $('#b-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
+    const video = sheet.querySelector('video.scan'), detector = new BarcodeDetector(), stream = camera;
+    video.hidden = false; video.srcObject = stream; await video.play();
+    while (camera === stream) {
+      const c = (await detector.detect(video).catch(() => []))[0];
+      if (c) { champ.value = c.rawValue; stream.getTracks().forEach(t => t.stop()); camera = null; video.hidden = true; return; }
+      await new Promise(r => setTimeout(r, 200));
+    }
+  });
 });
 const afficher = id => { if (id) store.set(ACTIF_KEY, id); location.hash = ''; location.reload(); };
 document.addEventListener('click', e => {
