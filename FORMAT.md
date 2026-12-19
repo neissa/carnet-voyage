@@ -257,7 +257,12 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 2. **Programme** (`calendrier`) : le bloc `programme`.
 3. **Trajet** (`train`) : une `frise` par journée de voyage, un `trajet` par train, vol ou bus avec ses détails,
    les nuits en route dans une `liste`, et une `alarme` pour chaque réveil matinal.
-4. **Séjour** (`lit`) : hébergement (adresse avec lien Maps, téléphone, horaires, champs chambre et Wi-Fi),
+4. **Séjour** (`lit`) : une `liste` par hébergement, dans l'ordre des nuits, avec ses dates dans le titre
+   (adresse avec lien Maps, téléphone, horaires). **Chaque hébergement** se termine par ses zones de saisie :
+   un élément par chambre avec un champ « Numéro et étage », puis un élément « Note » avec un champ libre
+   (Wi-Fi, code, parking…). Modèle : `{ "k": "Chambre 1", "champs": [{ "id": "hotel-x-chambre-1", "label": "Numéro et étage",
+   "placeholder": "À remplir à l'arrivée", "haut": true }] }` et `{ "k": "Note", "champs": [{ "id": "hotel-x-note",
+   "label": "Wi-Fi, code, autre", "lignes": 2, "brut": true, "haut": true }] }`. Puis
    « Sur place » (décalage horaire, monnaie, prises, climat), puis **Contacts** avec `"id": "contacts"` et le numéro
    d'urgence local en premier.
 5. Un onglet propre au voyage (`montagne`, `plage`, `carte`) : activités, webcams, carte.
@@ -272,6 +277,7 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 - [ ] Les numéros de téléphone sont au format international.
 - [ ] `voyageurs` est renseigné ; chaque `trajet` en VTC ou en taxi a `mode` et, si les adresses sont connues, `gps` aux deux bouts.
 - [ ] Les hébergements sont dans l'ordre des nuits, chacun avec ses dates dans le titre.
+- [ ] Chaque hébergement a un champ « Numéro et étage » par chambre et un champ « Note » (Wi-Fi, code, autre).
 - [ ] Aucun HTML ni Markdown dans les textes.
 - [ ] Les faits (horaires, adresses, numéros) viennent des documents du voyage ou d'une source vérifiée, citée dans
   `source` ; ce qui est incertain est signalé dans le texte (« à confirmer »).

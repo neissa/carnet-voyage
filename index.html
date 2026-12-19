@@ -233,6 +233,7 @@ textarea:focus { outline: 2px solid var(--accent); }
 <li>Rassemblez les faits à partir des documents du voyage que l'utilisateur vous donne (confirmations, billets, contrats) ou de sources vérifiées. N'inventez ni horaire, ni adresse, ni numéro ; écrivez « à confirmer » quand c'est incertain, et citez vos sources dans le champ "source".</li>
 <li>Produisez un seul objet JSON valide, en UTF-8, sans commentaires. Champs obligatoires : "titre", "debut" et "fin" (AAAA-MM-JJ) et "onglets" (le premier onglet est l'accueil). Le bloc "programme" a exactement un jour par date de "debut" à "fin". Les textes sont en clair, sans HTML ni Markdown.</li>
 <li>Pour modifier une partie d'un voyage déjà importé, ne réécrivez pas tout : livrez un fichier de mise à jour partielle ({"miseAJour": "id du voyage", "racine", "remplacer", "ajouter", "supprimer"}), décrit dans la section « Mise à jour partielle » de FORMAT.md. Demandez d'abord à l'utilisateur son fichier actuel (bouton « Exporter »).</li>
+<li>Pour chaque hébergement, ajoutez un champ de saisie « Numéro et étage » par chambre et un champ « Note » (Wi-Fi, code, autre), comme décrit dans FORMAT.md.</li>
 <li>Avant de livrer, appliquez la liste « Vérifications avant de livrer » de FORMAT.md.</li>
 <li>Remettez le fichier à l'utilisateur, nommé par exemple "mon-voyage.json". C'est lui qui l'importe : sur cette page, bouton « Importer un voyage (fichier JSON) ». Il n'existe ni API ni adresse d'envoi ; ne transmettez le fichier à aucun service.</li>
 </ol>

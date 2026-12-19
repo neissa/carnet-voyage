@@ -51,7 +51,8 @@
       "blocs": [
         { "type": "liste", "titre": "Hébergement", "items": [
           { "k": "Adresse", "texte": "Un appartement fictif dans l'Alfama", "lien": "https://www.google.com/maps/search/?api=1&query=Alfama+Lisboa" },
-          { "k": "Wi-Fi", "champs": [ { "id": "ex-wifi", "label": "Code", "placeholder": "À remplir à l'arrivée", "brut": true, "haut": true } ] }
+          { "k": "Chambre 1", "champs": [ { "id": "ex-chambre-1", "label": "Numéro et étage", "placeholder": "À remplir à l'arrivée", "haut": true } ] },
+          { "k": "Note", "champs": [ { "id": "ex-wifi", "label": "Wi-Fi, code, autre", "placeholder": "Réseau et code Wi-Fi, digicode…", "lignes": 2, "brut": true, "haut": true } ] }
         ] },
         { "type": "liste", "id": "contacts", "titre": "Contacts", "items": [
           { "k": "Urgences au Portugal", "tel": "112" }
