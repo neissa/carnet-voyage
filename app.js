@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 20, date: '2026-12-19T20:20:50+01:00' };
+const APP = { version: 21, date: '2026-12-19T20:26:17+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -1005,15 +1005,27 @@ async function chercherMaj(dire) {
   } catch { if (dire) etat.textContent = 'Vérification impossible : pas de réseau.'; }
 }
 $('#maj')?.addEventListener('click', async e => {
-  if (!e.currentTarget.dataset.pret) return chercherMaj(true);
-  e.currentTarget.disabled = true; $('#maj-etat').textContent = 'Installation…';
-  // Drop the offline copy so the reload fetches the new files.
-  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
-  // Refresh the browser's own copies too, or the reload could show the old files for a few more minutes.
-  await Promise.all(['./', 'index.html', 'app.js', 'sw.js'].map(f => fetch(f, { cache: 'reload' }).catch(() => {})));
-  // A new address for the page itself, in case the browser still holds the old one.
-  location.replace('./?maj=' + Date.now());
+  const b = e.currentTarget, etat = $('#maj-etat');
+  if (!b.dataset.pret) return chercherMaj(true);
+  b.disabled = true; etat.textContent = 'Installation…';
+  try {
+    // Read the new script first: reloading before the server really has it would just show this version again.
+    const [v, js] = await Promise.all([fetch('version.json', { cache: 'no-store' }).then(r => r.json()), fetch('app.js', { cache: 'reload' }).then(r => r.text())]);
+    if (!js.includes(`const APP = { version: ${+v.version},`)) throw 0;
+    await Promise.all(['./', 'index.html'].map(f => fetch(f, { cache: 'reload' })));
+    (await navigator.serviceWorker?.getRegistration())?.update().catch(() => {});
+    try { sessionStorage.setItem('maj-voulue', +v.version); } catch {}
+    location.replace('./?maj=' + Date.now());
+  } catch {
+    b.disabled = false;
+    etat.textContent = 'La nouvelle version n\'est pas encore arrivée sur ce téléphone. Vérifiez le réseau et réessayez dans quelques minutes.';
+  }
 });
+// After an update that did not take: say so, with the way out, instead of looking like nothing happened.
+try {
+  const voulue = +sessionStorage.getItem('maj-voulue'); sessionStorage.removeItem('maj-voulue');
+  if (voulue > APP.version && $('#maj-etat')) $('#maj-etat').textContent = `La version ${voulue} n'a pas pu s'installer. Fermez complètement l'appli puis rouvrez-la deux fois avec du réseau.`;
+} catch {}
 chercherMaj(false);
 
 // On Android, route links open the Google Maps app, and links marked "app" open that app (train, hotel...).
