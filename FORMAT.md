@@ -145,6 +145,7 @@ Billets, tous deux facultatifs :
   cas, préférez `wallet` ou un lien vers l'appli du transporteur.
 - `wallet` : lien `https://` d'ajout ou d'ouverture du billet dans Google Wallet ou Apple Wallet, affiché « Ouvrir le
   billet dans Wallet ».
+- `app` (dans un lien) : nom de paquet Android simple (`com.exemple.appli`), sinon il est ignoré.
 - Si le bloc a un `id`, l'utilisateur peut aussi ajouter lui-même un billet depuis l'appli (lien Wallet, ou code lu
   avec l'appareil photo) : donnez donc un `id` à chaque `trajet`.
 
