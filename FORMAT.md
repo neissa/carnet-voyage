@@ -270,6 +270,8 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 - [ ] Chaque lien `#id` vise un `id` qui existe.
 - [ ] Chaque heure de frise porte son décalage, et chaque étape a `fin` > `debut`.
 - [ ] Les numéros de téléphone sont au format international.
+- [ ] `voyageurs` est renseigné ; chaque `trajet` en VTC ou en taxi a `mode` et, si les adresses sont connues, `gps` aux deux bouts.
+- [ ] Les hébergements sont dans l'ordre des nuits, chacun avec ses dates dans le titre.
 - [ ] Aucun HTML ni Markdown dans les textes.
 - [ ] Les faits (horaires, adresses, numéros) viennent des documents du voyage ou d'une source vérifiée, citée dans
   `source` ; ce qui est incertain est signalé dans le texte (« à confirmer »).

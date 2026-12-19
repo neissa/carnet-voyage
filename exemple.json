@@ -4,6 +4,7 @@
   "sousTitre": "Exemple inventé · 14 → 16 mai 2027",
   "debut": "2027-05-14",
   "fin": "2027-05-16",
+  "voyageurs": 2,
   "fuseau": "Europe/Lisbon",
   "statut": {
     "avant": "Exemple : départ vendredi 14 mai, vol de 7 h 10.",
@@ -38,6 +39,7 @@
           { "type": "attente", "debut": "2027-05-14T05:40+02:00", "fin": "2027-05-14T07:10+02:00", "titre": "5:40 Aéroport", "detail": "Enregistrement et contrôles" },
           { "type": "avion", "debut": "2027-05-14T07:10+02:00", "fin": "2027-05-14T08:50+01:00", "titre": "7:10 Vol Paris → Lisbonne", "detail": "Arrivée 8:50 heure locale", "lien": "#vol" }
         ] },
+        { "type": "trajet", "id": "taxi-aller", "k": "Taxi vers l'aéroport", "mode": "taxi", "de": { "heure": "05:00", "lieu": "Paris, domicile", "gps": [48.8566, 2.3522] }, "duree": "40 min", "a": { "heure": "05:40", "lieu": "Aéroport d'Orly", "gps": [48.7288, 2.3597] } },
         { "type": "trajet", "id": "vol", "k": "Vol aller", "de": { "heure": "07:10", "lieu": "Paris" }, "duree": "2 h 40", "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
           "qr": "EXEMPLE-BILLET-PARIS-LISBONNE-12A",
           "liens": [ { "texte": "Rappel dans l'agenda : réveil à 4 h 15", "alarme": { "jour": "2027-05-14", "h": 4, "m": 15, "message": "Réveil : taxi à 5 h" } } ],
