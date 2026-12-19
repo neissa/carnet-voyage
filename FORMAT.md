@@ -1,0 +1,219 @@
+# Format d'un voyage (fichier JSON)
+
+Ce document s'adresse à une personne ou à un agent IA qui doit produire, seul, le fichier d'un voyage pour le
+[carnet de voyage](https://neissa.github.io/carnet-voyage/). La page ne contient aucun voyage : tout ce qu'elle affiche
+vient de ce fichier, importé sur chaque téléphone (« Importer un voyage »), puis transmis aux autres téléphones par
+fichier ou par une série de QR codes.
+
+Exemple complet et court : [`exemple.json`](exemple.json). Partir de lui est le plus sûr.
+
+## Règles générales
+
+- Un seul objet JSON, encodé en UTF-8. Pas de commentaires, pas de virgule finale.
+- **Tout texte est affiché tel quel** : pas de HTML ni de Markdown (ils apparaîtraient en clair).
+- Dates : `AAAA-MM-JJ`. Heures dans les frises : ISO 8601 **avec le décalage horaire**, par exemple `2027-05-14T07:10+02:00`.
+- Liens acceptés : `https://…`, `http://…`, `tel:…`, `mailto:…` et `#id` (lien vers un élément de la page). Tout
+  autre lien est remplacé par `#`.
+- Images : une adresse `https://…`, ou un chemin relatif au site (`photos/mon-voyage/plage.jpg`), seulement des
+  lettres, chiffres, `_`, `.`, `/` et `-`. Les autres sont ignorées.
+- Champs facultatifs : les omettre plutôt que de les laisser vides.
+- Restez compact : le fichier est copié d'un téléphone à l'autre par QR codes, environ un code par 300 octets de
+  JSON compressé (un voyage de 30 Ko donne une trentaine de codes).
+- Les informations personnelles (numéros de réservation, montants, noms) n'ont leur place que dans ce fichier,
+  jamais dans le dépôt public.
+
+## Identifiants (`id`)
+
+Les `id` deviennent des identifiants HTML ; ceux des cases à cocher et des champs de saisie servent aussi de clés
+d'enregistrement sur le téléphone. Donc :
+
+- chacun est **unique dans tout le fichier** (onglets, blocs, éléments, cases, champs confondus) ;
+- lettres minuscules, chiffres et tirets, commençant par une lettre : `train-aller`, `todo-passeport` ;
+- ne changez pas l'`id` d'une case ou d'un champ d'une version à l'autre du même voyage, sinon la saisie est perdue ;
+- **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
+  `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
+  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `ordre`, tout ce qui commence par
+  `qr-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
+
+## Racine
+
+| Champ | Obligatoire | Description |
+| --- | --- | --- |
+| `titre` | oui | Nom du voyage, en grand sur l'accueil et dans l'onglet du navigateur. |
+| `debut` | oui | Premier jour du séjour (`AAAA-MM-JJ`). C'est le jour 1 du programme. |
+| `fin` | oui | Dernier jour du séjour, égal ou après `debut`. |
+| `onglets` | oui | Liste non vide d'onglets (voir plus bas). Le premier est l'accueil. |
+| `id` | conseillé | Identifiant stable du voyage, par exemple `lisbonne-2027`. Sert de nom au fichier exporté. Importer un voyage d'`id` différent efface les saisies du précédent (après confirmation). |
+| `depart` | non | Jour où l'on quitte la maison, s'il précède `debut` (nuit en route). Le compte à rebours vise ce jour. |
+| `sousTitre` | non | Ligne sous le titre, par exemple les dates et le lieu. |
+| `fuseau` | non | Fuseau horaire IANA de la destination (`Europe/Lisbon`). Affiche l'heure là-bas et le décalage. |
+| `photos` | non | `[{ "src", "alt" }]` : photos de l'en-tête, qui défilent s'il y en a plusieurs. `alt` décrit la photo. Sans photo, l'en-tête est un simple titre. |
+| `statut` | non | Phrases de l'accueil, voir ci-dessous. |
+| `meteo` | non | Météo de la destination, voir ci-dessous. Sans lui, pas de carte météo. |
+| `source` | non | Phrase en bas de page sur l'origine des informations (« D'après la confirmation du … »). |
+
+### `statut`
+
+| Champ | Description |
+| --- | --- |
+| `avant` | Phrase affichée sous le compte à rebours avant le départ. |
+| `jourDepart` | Remplace `avant` le jour du départ et pendant le trajet. |
+| `apres` | `{ "titre", "texte" }` affichés une fois le voyage terminé. |
+
+### `meteo`
+
+Prévisions Open-Meteo (sans clé), mises en cache pour l'usage hors ligne.
+
+| Champ | Obligatoire | Description |
+| --- | --- | --- |
+| `lat`, `lon` | oui | Coordonnées décimales du lieu de séjour. |
+| `lieu` | conseillé | Nom court du lieu (« Lisbonne »). Par défaut, `titre`. |
+| `normale` | non | `[max, min]` en °C : températures habituelles, affichées en gris pour les jours du séjour pas encore prévus. |
+| `joursAvant` | non | Nombre de jours avant `debut` à partir duquel la carte montre le séjour au lieu de la semaine en cours. 14 par défaut. |
+| `aurores` | non | Bande des aurores boréales : `{ "pourcent", "note" }`. `pourcent` est un nombre (le même chaque nuit) ou une liste de 7 nombres. Une coche ou une croix s'ajoute selon la couverture nuageuse de la nuit. À omettre hors des régions polaires. |
+
+## Onglets
+
+Au plus six onglets tiennent dans la barre du bas sur un téléphone ; quatre ou cinq est l'idéal.
+
+| Champ | Obligatoire | Description |
+| --- | --- | --- |
+| `id` | oui | Voir « Identifiants ». Le lien `#id` ouvre l'onglet. |
+| `titre` | oui | Un mot court, affiché dans la barre et en titre de l'onglet. |
+| `blocs` | oui | Liste de blocs (peut être vide). |
+| `icone` | non | `maison`, `calendrier`, `train`, `lit`, `montagne`, `valise`, `carte`, `plage` ou `info` (par défaut). |
+| `sous` | non | Paragraphe d'introduction sous le titre. |
+| `avantDepartSeulement` | non | `true` : l'onglet disparaît une fois parti (la valise, par exemple). |
+
+Le **premier onglet** est l'accueil : il affiche automatiquement les photos, le compte à rebours, l'activité du jour
+pendant le séjour, la météo, puis ses propres blocs, puis les boutons d'import, d'export et de QR codes.
+
+## Blocs
+
+Chaque bloc a un `type` et peut avoir :
+
+| Champ | Description |
+| --- | --- |
+| `id` | Pour y faire un lien (`#id`). |
+| `titre` | Titre de section au-dessus du bloc. |
+| `pied` | Note en petit sous le bloc. |
+| `pliable` | `true` sur **un seul** bloc, en général la liste `cases` « Avant le départ » : il est ouvert avant le départ, replié ensuite, et l'accueil compte ses cases non cochées. Exige un `titre`. |
+
+### `liste` : lignes d'informations
+
+`{ "type": "liste", "items": [ élément, … ] }`. Un élément :
+
+| Champ | Description |
+| --- | --- |
+| `k` | Petit libellé au-dessus (« Adresse », « Réception »). |
+| `texte` | Texte principal. |
+| `d` | Détail en gris dessous. |
+| `tel` | Numéro au format international (`+351 21 000 0000`). L'élément devient un appel ; `texte` est facultatif. |
+| `lien` | Rend l'élément touchable (voir « Règles générales »). Un lien `https://www.google.com/maps/dir/…` ouvre l'appli Google Maps sur Android. |
+| `app` | Avec `lien` : nom de paquet Android à ouvrir s'il est installé (`com.vsct.vsc.mobile.horaireetresa.android` pour SNCF Connect, `com.hcom.android` pour Hotels.com), sinon le lien web. |
+| `fenetre` | Avec `lien` : `"meteo"` ou `"aurores"` ouvre la prévision dans un panneau de l'appli (exige `meteo`). |
+| `alarme` | `{ "h", "m", "message" }` : touche pour régler le réveil du téléphone Android à cette heure. |
+| `champs` | Champs de saisie sous l'élément (voir ci-dessous). |
+| `id` | Pour y faire un lien. |
+
+### `cases` : liste à cocher
+
+`{ "type": "cases", "items": [{ "id", "texte", "echeance" }] }`. `id` obligatoire et unique ; `echeance` (facultatif)
+s'affiche en rouge au-dessus (« Avant le 14 janvier »). Les cases cochées restent sur le téléphone.
+
+### `trajet` : un déplacement
+
+```json
+{ "type": "trajet", "id": "vol-aller", "titre": "Vendredi 14 mai", "k": "Vol · Paris → Lisbonne",
+  "de": { "heure": "07:10", "lieu": "Paris Orly" }, "duree": "2 h 40",
+  "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
+  "lignes": ["Places 12A et 12B.", { "d": "Bagage cabine seulement." }],
+  "liens": [{ "texte": "Ouvrir la carte d'embarquement", "lien": "https://…" }],
+  "champs": [{ "id": "note-vol-aller", "label": "Note" }] }
+```
+
+### `texte` : une carte de texte libre
+
+`{ "type": "texte", "k", "lignes", "liens", "champs" }`.
+
+### `bandeau` : un encart touchable
+
+`{ "type": "bandeau", "k", "texte", "d", "lien" }`, par exemple entre deux frises pour résumer le séjour et mener au
+programme (`"lien": "#programme"`).
+
+### `frise` : chronologie d'une journée de voyage
+
+La hauteur suit le temps (36 px par heure). Étapes dans l'ordre, sans chevauchement :
+
+```json
+{ "type": "frise", "titre": "Aller · vendredi 14 mai", "etapes": [
+  { "type": "taxi", "debut": "2027-05-14T05:00+02:00", "fin": "2027-05-14T05:40+02:00",
+    "titre": "5:00 Taxi vers l'aéroport", "detail": "", "lien": "#vol-aller" } ] }
+```
+
+`type` (donne la couleur) : `train`, `avion`, `bus`, `bateau`, `taxi`, `vtc`, `voiture`, `pied`, `hotel`, `attente`,
+`reveil`. `titre` commence par l'heure locale ; `detail` n'apparaît que si l'étape dure plus d'environ une heure.
+
+### `programme` : une carte par jour du séjour
+
+**Un seul** bloc `programme` par voyage, avec **exactement un jour par date** de `debut` à `fin` inclus. Les dates
+sont calculées, ne les écrivez pas.
+
+```json
+{ "type": "programme", "jours": [
+  { "id": "arrivee", "fixe": true, "titre": "Arrivée", "lignes": ["…"] },
+  { "id": "belem", "titre": "Belém", "lignes": ["…", { "d": "…" }] } ] }
+```
+
+`id` de chaque jour : unique et stable (il garde les titres et textes modifiés sur le téléphone). `fixe: true` pour
+les jours qui ne peuvent pas changer de date (arrivée, retour, activité réservée) ; les autres peuvent échanger leur
+place avec leur voisin. Chaque jour reçoit automatiquement des heures de début et de fin, une note et un bouton
+« Modifier ».
+
+### `image` : photo ou webcam
+
+`{ "type": "image", "k", "src", "alt", "rafraichir", "lien", "app", "texte", "liens" }`. `alt` est obligatoire en
+pratique (lecteurs d'écran). `rafraichir: true` recharge l'image à chaque ouverture de l'onglet (webcam). Avec
+`lien`, l'image devient un bouton de lecture (vidéo en direct, par exemple).
+
+### `carte-zoom` : grande carte zoomable
+
+Au plus **une** par voyage. Une page web affichée en grand dans un cadre qu'on fait glisser, avec des boutons + et −
+(plan des pistes, plan d'un parc).
+
+`{ "type": "carte-zoom", "k", "src", "largeur", "hauteur", "centre", "alt", "texte", "liens" }` : `src` en
+`https://` (la page doit accepter d'être intégrée), `largeur` et `hauteur` en pixels à taille réelle (1800 × 1100 par
+défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
+
+### Éléments partagés
+
+- `lignes` : liste de paragraphes ; une chaîne est un paragraphe, `{ "d": "…" }` un paragraphe en gris.
+- `liens` : `[{ "texte", "lien" | "tel" | "alarme", "app", "fenetre" }]`, affichés comme des liens sous le bloc.
+- `champs` : `[{ "id", "label", "placeholder", "lignes", "brut", "haut" }]`, zones de saisie enregistrées sur le
+  téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
+  true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
+
+## Organisation conseillée
+
+1. **Accueil** (`maison`) : `cases` pliable « Avant le départ », puis une `liste` de raccourcis (`#contacts`).
+2. **Programme** (`calendrier`) : le bloc `programme`.
+3. **Trajet** (`train`) : une `frise` par journée de voyage, un `trajet` par train, vol ou bus avec ses détails,
+   les nuits en route dans une `liste`, et une `alarme` pour chaque réveil matinal.
+4. **Séjour** (`lit`) : hébergement (adresse avec lien Maps, téléphone, horaires, champs chambre et Wi-Fi),
+   « Sur place » (décalage horaire, monnaie, prises, climat), puis **Contacts** avec `"id": "contacts"` et le numéro
+   d'urgence local en premier.
+5. Un onglet propre au voyage (`montagne`, `plage`, `carte`) : activités, webcams, carte.
+6. **Valise** (`valise`, `avantDepartSeulement: true`) : des blocs `cases` par catégorie.
+
+## Vérifications avant de livrer
+
+- [ ] Le JSON se lit (`JSON.parse`) ; `titre`, `debut`, `fin` et `onglets` sont présents ; `fin` ≥ `debut`.
+- [ ] Le `programme` a exactement `fin − debut + 1` jours.
+- [ ] Tous les `id` sont uniques, au bon format, et aucun n'est réservé.
+- [ ] Chaque lien `#id` vise un `id` qui existe.
+- [ ] Chaque heure de frise porte son décalage, et chaque étape a `fin` > `debut`.
+- [ ] Les numéros de téléphone sont au format international.
+- [ ] Aucun HTML ni Markdown dans les textes.
+- [ ] Les faits (horaires, adresses, numéros) viennent des documents du voyage ou d'une source vérifiée, citée dans
+  `source` ; ce qui est incertain est signalé dans le texte (« à confirmer »).
+- [ ] Test final : importer le fichier dans la page, parcourir chaque onglet, et vérifier qu'aucune erreur n'apparaît.
