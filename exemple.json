@@ -1,0 +1,59 @@
+{
+  "id": "exemple-lisbonne",
+  "titre": "Week-end à Lisbonne",
+  "sousTitre": "Exemple inventé · 14 → 16 mai 2027",
+  "debut": "2027-05-14",
+  "fin": "2027-05-16",
+  "fuseau": "Europe/Lisbon",
+  "statut": {
+    "avant": "Exemple : départ vendredi 14 mai, vol de 7 h 10.",
+    "apres": { "titre": "Obrigado", "texte": "Week-end terminé. Importez votre propre voyage depuis l'accueil." }
+  },
+  "meteo": { "lieu": "Lisbonne", "lat": 38.72, "lon": -9.14, "normale": [22, 14] },
+  "source": "Voyage d'exemple, entièrement inventé.",
+  "onglets": [
+    {
+      "id": "accueil", "titre": "Accueil", "icone": "maison",
+      "blocs": [
+        { "type": "cases", "id": "avant", "titre": "Avant le départ", "pliable": true, "items": [
+          { "id": "ex-papiers", "texte": "Carte d'identité de chacun" },
+          { "id": "ex-enregistrement", "echeance": "La veille", "texte": "S'enregistrer en ligne pour le vol" }
+        ] }
+      ]
+    },
+    {
+      "id": "programme", "titre": "Programme", "icone": "calendrier",
+      "sous": "Les journées libres peuvent échanger leur place avec les boutons ↑ et ↓.",
+      "blocs": [ { "type": "programme", "jours": [
+        { "id": "arrivee", "fixe": true, "titre": "Arrivée et Alfama", "lignes": ["Vol le matin, puis promenade dans l'Alfama et coucher de soleil au belvédère."] },
+        { "id": "belem", "titre": "Belém", "lignes": ["Tour de Belém, monastère, pastéis.", { "d": "Tram 15 depuis la place du Commerce." }] },
+        { "id": "retour", "fixe": true, "titre": "Retour", "lignes": ["Matinée libre, vol en fin d'après-midi."] }
+      ] } ]
+    },
+    {
+      "id": "trajet", "titre": "Trajet", "icone": "train",
+      "blocs": [
+        { "type": "frise", "titre": "Aller · vendredi 14 mai", "etapes": [
+          { "type": "taxi", "debut": "2027-05-14T05:00+02:00", "fin": "2027-05-14T05:40+02:00", "titre": "5:00 Taxi vers l'aéroport", "detail": "" },
+          { "type": "attente", "debut": "2027-05-14T05:40+02:00", "fin": "2027-05-14T07:10+02:00", "titre": "5:40 Aéroport", "detail": "Enregistrement et contrôles" },
+          { "type": "avion", "debut": "2027-05-14T07:10+02:00", "fin": "2027-05-14T08:50+01:00", "titre": "7:10 Vol Paris → Lisbonne", "detail": "Arrivée 8:50 heure locale", "lien": "#vol" }
+        ] },
+        { "type": "trajet", "id": "vol", "k": "Vol aller", "de": { "heure": "07:10", "lieu": "Paris" }, "duree": "2 h 40", "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
+          "liens": [ { "texte": "Réveil à 4 h 15", "alarme": { "h": 4, "m": 15, "message": "Taxi à 5 h" } } ],
+          "champs": [ { "id": "ex-note-vol", "label": "Note" } ] }
+      ]
+    },
+    {
+      "id": "sejour", "titre": "Séjour", "icone": "lit",
+      "blocs": [
+        { "type": "liste", "titre": "Hébergement", "items": [
+          { "k": "Adresse", "texte": "Un appartement fictif dans l'Alfama", "lien": "https://www.google.com/maps/search/?api=1&query=Alfama+Lisboa" },
+          { "k": "Wi-Fi", "champs": [ { "id": "ex-wifi", "label": "Code", "placeholder": "À remplir à l'arrivée", "brut": true, "haut": true } ] }
+        ] },
+        { "type": "liste", "id": "contacts", "titre": "Contacts", "items": [
+          { "k": "Urgences au Portugal", "tel": "112" }
+        ] }
+      ]
+    }
+  ]
+}
