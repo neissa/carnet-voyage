@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 12, date: '2026-12-19T18:39:45+01:00' };
+const APP = { version: 13, date: '2026-12-19T18:44:41+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -184,7 +184,8 @@ function item(it) {
 }
 // Apps worth opening for a journey: name, web address the app answers to (the website opens when the app is missing), Android package.
 const APPLIS = {
-  wallet: ['Google Wallet', 'https://wallet.google.com/', 'com.google.android.apps.walletnfcrel'],
+  // Wallet answers to no web address of its own, and a page may not launch an app by name: its Play Store page has an "Open" button.
+  wallet: ['Google Wallet', 'https://play.google.com/store/apps/details?id=com.google.android.apps.walletnfcrel', ''],
   'sncf-connect': ['SNCF Connect', 'https://www.sncf-connect.com/app/trips', 'com.vsct.vsc.mobile.horaireetresa.android'],
   ouigo: ['OUIGO', 'https://www.ouigo.com/', 'com.sncf.ouigo'],
   trainline: ['Trainline', 'https://www.thetrainline.com/my-account/bookings', 'com.thetrainline'],
