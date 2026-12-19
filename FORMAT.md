@@ -33,7 +33,7 @@ d'enregistrement sur le téléphone. Donc :
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
   `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `ordre`, tout ce qui commence par
-  `qr-`, `b-`, `billet-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
+  `qr-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
 
@@ -146,8 +146,6 @@ Billets, tous deux facultatifs :
 - `wallet` : lien `https://` d'ajout ou d'ouverture du billet dans Google Wallet ou Apple Wallet, affiché « Ouvrir le
   billet dans Wallet ».
 - `app` (dans un lien) : nom de paquet Android simple (`com.exemple.appli`), sinon il est ignoré.
-- Si le bloc a un `id`, l'utilisateur peut aussi ajouter lui-même un billet depuis l'appli (lien Wallet, ou code lu
-  avec l'appareil photo) : donnez donc un `id` à chaque `trajet`.
 
 - `mode` : `train`, `avion`, `vtc`, `taxi` ou `bus`. La page ajoute alors une ligne « Applis » avec les applis utiles
   (train : SNCF Connect, OUIGO, Trainline, Google Wallet ; avion : la compagnie citée et Google Wallet ; vtc : Uber, Bolt,

@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 10, date: '2026-12-19T18:22:45+01:00' };
+const APP = { version: 11, date: '2026-12-19T18:29:35+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -168,12 +168,10 @@ const alarme = ({ h, m = 0, message = '', jour } = {}) => {
   const t = `${(/^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : V.debut).replace(/-/g, '')}T${p2(h)}${p2(m)}00`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(message || 'Réveil')}&dates=${t}/${t}`;
 };
-// A ticket code that is not a QR code is kept as the photo taken of it, shown as it is.
-const PHOTO = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/;
 const NOTE_ALARME = 'Ajoute un rappel à l\'agenda. Le réveil lui-même se règle à la main dans l\'appli Horloge.';
 function attrsLien(x) {
-  const href = x.qr || x.billet || x.photo ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
-  return `href="${esc(href)}"${/^[a-z]\w*(\.\w+)+$/i.test(x.app) ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}${x.billet ? ` data-billet="${esc(x.billet)}"` : ''}${x.photo ? ` data-photo="${esc(x.photo)}"` : ''}`;
+  const href = x.qr ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
+  return `href="${esc(href)}"${/^[a-z]\w*(\.\w+)+$/i.test(x.app) ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
 }
 const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>${x.alarme ? `<p class="d">${NOTE_ALARME}</p>` : ''}`).join('');
 function item(it) {
@@ -224,9 +222,7 @@ const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   // "groupes" splits one checklist into titled parts (a packing list by category).
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
-  // A ticket added on this phone (saved under "billet-<id>") shows like "qr" or "wallet" from the file.
-  trajet: b => { const billet = (b.id && store.get(P + 'billet-' + b.id)) || '', url = /^https:\/\//i.test(billet), photo = PHOTO.test(billet), qr = b.qr || (!url && !photo && billet), wallet = b.wallet || (url && billet);
-    return carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(qr ? [{ texte: 'Afficher le QR code du billet', qr }] : []), ...(photo ? [{ texte: 'Afficher le code du billet', photo: b.id }] : []), ...(wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: wallet }] : []), ...(b.liens || []), ...(b.id ? [{ texte: billet ? 'Changer ou retirer le billet ajouté' : 'Ajouter un billet (QR code ou lien Wallet)', billet: b.id }] : [])])}${applis(b)}${champs(b.champs)}`); },
+  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${applis(b)}${champs(b.champs)}`),
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,
   frise: b => frise(b.etapes || []),
@@ -772,7 +768,7 @@ async function pipe(u8, stream, max = Infinity) {
 }
 function saisies() {
   const all = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); if (k.startsWith(P) && v && !PHOTO.test(v)) all[k.slice(P.length)] = v; }   // ticket photos are too heavy for QR codes
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); if (k.startsWith(P) && v) all[k.slice(P.length)] = v; }
   return all;
 }
 async function morceaux(charge) {
@@ -915,46 +911,6 @@ function evenements() {
 }
 $('#voyage-agenda')?.addEventListener('click', () => telecharger((V.id || 'voyage') + '.ics', 'text/calendar', ics(evenements(), icsUtc(Date.now()))));
 
-document.addEventListener('click', e => {
-  const a = e.target.closest('[data-photo]'), src = a && store.get(P + 'billet-' + a.dataset.photo);
-  if (!a) return;
-  e.preventDefault();
-  if (PHOTO.test(src || '')) ouvrir(a.textContent, `<div id="qr-vue"><img src="${esc(src)}" alt="Code du billet" style="display:block;width:100%;background:#fff"></div><p>Montez la luminosité de l'écran pour le faire lire.</p>`);
-});
-// ---- A ticket added on this phone: a Wallet link, or the text of its code (typed, pasted or read with the camera) ----
-document.addEventListener('click', async e => {
-  const a = e.target.closest('[data-billet]');
-  if (!a) return;
-  e.preventDefault();
-  const cle = P + 'billet-' + a.dataset.billet, scan = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
-  ouvrir('Billet', `<label class="note" style="margin:0 16px">Lien Wallet (https://…) ou texte du code du billet<textarea id="b-texte" rows="3" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>
-    ${scan ? '<button type="button" class="tint" id="b-scan">Lire le code du billet avec l\'appareil photo</button><video class="scan" playsinline muted hidden></video>' : ''}
-    <p class="d" id="b-etat" aria-live="polite">Un QR code est redessiné à l'identique. Un autre code (Aztec, PDF417, code-barres) est gardé en photo, tel quel ; il ne passe pas dans la copie par QR codes. Gardez le billet d'origine.</p>
-    <div class="move" style="margin:0 16px"><button type="button" id="b-retirer">Retirer</button><button type="button" id="b-ok">Enregistrer</button></div>`);
-  const champ = $('#b-texte');
-  champ.value = PHOTO.test(store.get(cle) || '') ? '' : store.get(cle) || '';
-  const finir = v => { if (v) store.set(cle, v); else localStorage.removeItem(cle); location.reload(); };
-  $('#b-ok').addEventListener('click', () => finir(champ.value.trim()));
-  $('#b-retirer').addEventListener('click', () => finir(''));
-  $('#b-scan')?.addEventListener('click', async () => {
-    try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } } }); }
-    catch { $('#b-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
-    const video = sheet.querySelector('video.scan'), detector = new BarcodeDetector(), stream = camera;
-    video.hidden = false; video.srcObject = stream; await video.play();
-    while (camera === stream) {
-      const c = (await detector.detect(video).catch(() => []))[0];
-      if (c && c.format !== 'qr_code') {
-        // Not a QR code: keep the picture of the code itself, with a white margin around it.
-        const b = c.boundingBox, m = Math.max(b.width, b.height) * 0.12, x = Math.max(0, b.x - m), y = Math.max(0, b.y - m);
-        const w = Math.min(video.videoWidth - x, b.width + 2 * m), h = Math.min(video.videoHeight - y, b.height + 2 * m), cv = document.createElement('canvas');
-        cv.width = w; cv.height = h; cv.getContext('2d').drawImage(video, x, y, w, h, 0, 0, w, h);
-        finir(cv.toDataURL('image/jpeg', 0.92)); return;
-      }
-      if (c) { champ.value = c.rawValue; $('#b-etat').textContent = 'QR code lu. Touchez Enregistrer.'; stream.getTracks().forEach(t => t.stop()); camera = null; video.hidden = true; return; }
-      await new Promise(r => setTimeout(r, 200));
-    }
-  });
-});
 const afficher = id => { if (id) store.set(ACTIF_KEY, id); location.hash = ''; location.reload(); };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-voyage]');
@@ -988,6 +944,8 @@ $('#maj')?.addEventListener('click', async e => {
   if (!e.currentTarget.dataset.pret) return chercherMaj(true);
   // Drop the offline copy so the reload fetches the new files.
   try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  // Refresh the browser's own copies too, or the reload could show the old files for a few more minutes.
+  await Promise.all(['./', 'index.html', 'app.js', 'sw.js'].map(f => fetch(f, { cache: 'reload' }).catch(() => {})));
   location.reload();
 });
 chercherMaj(false);
