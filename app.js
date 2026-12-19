@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 11, date: '2026-12-19T18:29:35+01:00' };
+const APP = { version: 12, date: '2026-12-19T18:39:45+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -942,11 +942,13 @@ async function chercherMaj(dire) {
 }
 $('#maj')?.addEventListener('click', async e => {
   if (!e.currentTarget.dataset.pret) return chercherMaj(true);
+  e.currentTarget.disabled = true; $('#maj-etat').textContent = 'Installation…';
   // Drop the offline copy so the reload fetches the new files.
   try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
   // Refresh the browser's own copies too, or the reload could show the old files for a few more minutes.
   await Promise.all(['./', 'index.html', 'app.js', 'sw.js'].map(f => fetch(f, { cache: 'reload' }).catch(() => {})));
-  location.reload();
+  // A new address for the page itself, in case the browser still holds the old one.
+  location.replace('./?maj=' + Date.now());
 });
 chercherMaj(false);
 
