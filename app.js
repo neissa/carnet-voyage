@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 18, date: '2026-12-19T19:59:55+01:00' };
+const APP = { version: 19, date: '2026-12-19T20:03:12+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -312,15 +312,22 @@ function accueil() {
     <p><a href="https://www.google.com/search?q=${encodeURIComponent('météo ' + (m.lieu || V.titre))}" data-sheet="meteo">Prévisions météo</a>${m.aurores ? ' · <a href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast" data-sheet="aurores">Prévision d\'aurores</a>' : ''}</p>
   </div>` : ''}`;
 }
+// Links the traveller adds on this phone (a photo album, a shared document...), kept with the trip's entries under "b-liens".
+const mesLiens = () => { try { const l = JSON.parse(store.get(P + 'b-liens')); return Array.isArray(l) ? l.filter(x => x && typeof x.texte === 'string' && /^https:\/\//i.test(x.lien)).slice(0, 30) : []; } catch { return []; } };
 const dateVersion = d => isNaN(Date.parse(d)) ? '?' : new Date(d).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 // The trips on this phone, then import, export and the QR code copy; on the home tab (and alone when there is no trip).
 const jourFr = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
-const partage = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
+const partage = () => `${V ? `<h2 id="mes-liens">Mes liens</h2>
+  <div class="card">${liens(mesLiens())}<button type="button" class="tint" id="lien-gerer">Ajouter ou retirer un lien</button>
+    <p class="d">Un album Google Photos, un document partagé, une liste… Le lien reste sur ce téléphone et part avec vos saisies quand vous partagez le voyage.</p></div>
+  <h2 id="mes-voyages">Mes voyages</h2>
   <ul class="list">${voyages().map(v => `<li class="tap voyage"><a href="#" data-voyage="${esc(idVoyage(v))}"${v === V || idVoyage(v) === idVoyage(V) ? ' aria-current="true"' : ''}>${kk(`Du ${jourFr(v.debut)} au ${jourFr(v.fin)}` + (idVoyage(v) === idVoyage(V) ? ' · affiché' : ''))}${esc(v.titre)}</a><button type="button" data-supprimer="${esc(idVoyage(v))}" aria-label="Supprimer ${esc(v.titre)}">Supprimer</button></li>`).join('')}</ul>` : ''}
   <h2>${V ? 'Ajouter ou partager' : 'Ajouter un voyage'}</h2>
   <div class="card">
     <p class="d" style="margin-top:0">Chaque voyage (dates, trajets, hébergement, programme, contacts) vient d'un fichier JSON. Vous pouvez en garder plusieurs sur ce téléphone, chacun avec ses notes et ses cases cochées. Importer un voyage déjà présent le met à jour sans toucher à vos saisies.</p>
     <label class="tint" id="voyage-import" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Importer un voyage (fichier JSON)<input type="file" accept="application/json,.json" hidden></label>
+    <textarea id="voyage-url" rows="1" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://… adresse d'un fichier de voyage" aria-label="Adresse web du fichier du voyage"></textarea>
+    <button type="button" class="tint" id="voyage-url-ok">Importer depuis cette adresse</button>
     ${V ? '' : '<button type="button" class="tint" id="qr-lire">Recevoir un voyage par QR code</button><button type="button" class="tint" id="voyage-exemple">Essayer avec un exemple</button>'}
     <p class="d" id="voyage-etat" aria-live="polite"></p>
     ${V ? `<p class="d">Pour donner « ${esc(V.titre)} » à quelqu'un, avec vos notes, cases cochées, horaires, chambres et Wi-Fi : affichez les QR codes ; sur l'autre téléphone, touchez « Lire un QR code ». Ce voyage s'y ajoute ; s'il y était déjà, il est remplacé, avec ses saisies. Ses autres voyages ne changent pas.</p>
@@ -898,6 +905,41 @@ $('#voyage-import input').addEventListener('change', async e => {
   if (f.size > 4 * TAILLE_MAX) { $('#voyage-etat').textContent = 'Fichier refusé : trop gros pour un voyage.'; return; }
   try { await installer(await f.text()); }
   catch (err) { $('#voyage-etat').textContent = 'Fichier refusé : ' + (err instanceof SyntaxError ? 'ce n\'est pas du JSON valide.' : err.message); }
+});
+// From a web address: https only, no cookies sent, same checks as a file. The site must allow other pages to read it (CORS).
+$('#voyage-url-ok').addEventListener('click', async () => {
+  const etat = $('#voyage-etat'), u = $('#voyage-url').value.trim();
+  if (!/^https:\/\//i.test(u) || !URL.canParse(u)) { etat.textContent = 'Adresse refusée : elle doit commencer par https://'; return; }
+  etat.textContent = 'Téléchargement…';
+  try {
+    const r = await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    if (!r.ok) throw new Error('le site répond ' + r.status + '.');
+    // shortcut: trusts Content-Length, a server that hides it can send a large body before lireVoyage refuses it; stream with a cap if that matters
+    if (+r.headers.get('content-length') > 4 * TAILLE_MAX) throw new Error('trop gros pour un voyage.');
+    await installer(await r.text());
+  } catch (err) {
+    etat.textContent = 'Import impossible : ' + (err instanceof SyntaxError ? 'cette adresse ne donne pas un fichier JSON.'
+      : err instanceof TypeError ? 'le site ne répond pas, ou il n\'autorise pas la lecture depuis une autre page.' : err.message);
+  }
+});
+$('#lien-gerer')?.addEventListener('click', () => {
+  const voir = () => {
+    const l = mesLiens();
+    ouvrir('Mes liens', `${l.length ? `<ul class="list">${l.map((x, i) => `<li class="tap voyage"><a ${attrsLien(x)}>${esc(x.texte)}</a><button type="button" data-lien-retirer="${i}" aria-label="Retirer ${esc(x.texte)}">Retirer</button></li>`).join('')}</ul>` : ''}
+      <label>Nom<textarea id="l-nom" rows="1" placeholder="Album photo du voyage"></textarea></label>
+      <label>Adresse<textarea id="l-url" rows="1" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://photos.app.goo.gl/…"></textarea></label>
+      <p class="d" id="l-etat" aria-live="polite"></p>
+      <button type="button" class="tint" id="l-ok">Ajouter ce lien</button>`);
+  };
+  voir();
+  $('#sheet-corps').onclick = e => {
+    const r = e.target.closest('[data-lien-retirer]'), l = mesLiens();
+    if (r) { l.splice(+r.dataset.lienRetirer, 1); store.set(P + 'b-liens', JSON.stringify(l)); return afficher(); }
+    if (!e.target.closest('#l-ok')) return;
+    const lien = $('#l-url').value.trim(), texte = $('#l-nom').value.trim().slice(0, 80) || 'Lien';
+    if (!/^https:\/\//i.test(lien) || !URL.canParse(lien)) { $('#l-etat').textContent = 'Adresse refusée : elle doit commencer par https://'; return; }
+    store.set(P + 'b-liens', JSON.stringify([...l, { texte, lien }])); afficher();
+  };
 });
 function telecharger(nom, type, texte) {
   const a = document.createElement('a');
