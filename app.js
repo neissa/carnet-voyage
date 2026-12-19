@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 13, date: '2026-12-19T18:44:41+01:00' };
+const APP = { version: 14, date: '2026-12-19T18:50:09+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -190,6 +190,7 @@ const APPLIS = {
   ouigo: ['OUIGO', 'https://www.ouigo.com/', 'com.sncf.ouigo'],
   trainline: ['Trainline', 'https://www.thetrainline.com/my-account/bookings', 'com.thetrainline'],
   eurostar: ['Eurostar', 'https://www.eurostar.com/', 'com.eurostar.androidapp'],
+  freenow: ['FREENOW', 'https://www.free-now.com/', 'taxi.android.client'],
   uber: ['Uber', 'https://m.uber.com/ul/', 'com.ubercab'],
   bolt: ['Bolt', 'https://bolt.eu/', 'ee.mtakso.client'],
   heetch: ['Heetch', 'https://www.heetch.com/', 'com.heetch'],
@@ -205,18 +206,23 @@ const APPLIS = {
   lufthansa: ['Lufthansa', 'https://www.lufthansa.com/', 'com.lufthansa.android.lufthansa'],
   finnair: ['Finnair', 'https://www.finnair.com/', 'com.finnair'],
 };
-const PAR_MODE = { train: ['sncf-connect', 'ouigo', 'trainline', 'wallet'], avion: ['wallet'], vtc: ['uber', 'bolt', 'heetch'], taxi: ['g7', 'uber'], bus: ['flixbus', 'blablacar', 'wallet'] };
+const PAR_MODE = { train: ['sncf-connect', 'ouigo', 'trainline', 'wallet'], avion: ['wallet'], vtc: ['freenow', 'uber', 'bolt', 'heetch'], taxi: ['freenow', 'g7', 'uber'], bus: ['flixbus', 'blablacar', 'wallet'] };
+// Who travels: "voyageurs" in the file is a count, or a list of names (or of { "nom" }).
+const voyageurs = (v = V) => { const l = v?.voyageurs; return Array.isArray(l) ? { n: l.length, noms: l.map(x => typeof x === 'string' ? x : x?.nom).filter(Boolean) } : { n: Math.max(0, Math.trunc(+l) || 0), noms: [] }; };
+const VAN = 5;   // from this many travellers a standard car (4 seats) is too small
 // "applis" in the file wins; else the list follows "mode", itself guessed from the journey's words when absent.
 // An app named in those words (OUIGO, Delta...) comes first.
 function applis(b) {
   const mots = [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
-  const mode = b.mode || (/\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
+  const mode = b.mode || (/\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch|freenow)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
   const nomme = k => mots.includes(APPLIS[k][0].toLowerCase());
   const l = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
     : !Object.hasOwn(PAR_MODE, mode) ? [] : [...new Set([...Object.keys(APPLIS).filter(nomme), ...PAR_MODE[mode]])].sort((x, y) => nomme(y) - nomme(x));
-  return l.length ? `<p class="d">Applis : ${l.map(k => `<a ${attrsLien({ lien: APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`).join(' · ')}</p>` : '';
+  const n = voyageurs().n, van = (mode === 'vtc' || mode === 'taxi') && n >= VAN ? ` · ${n} voyageurs : commander un van` : '';
+  return l.length ? `<p class="d">Applis : ${l.map(k => `<a ${attrsLien({ lien: APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`).join(' · ')}${van}</p>` : '';
 }
 console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' })) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }))
+  && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' })) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
   && applis({ k: 'Navette' }) === '' && /Uber/.test(applis({ mode: 'vtc' })) && applis({ k: 'Train', applis: [] }) === '', 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 const BLOCS = {
@@ -285,7 +291,7 @@ function accueil() {
     <div class="hero-t"><h1>${esc(V.titre)}</h1>${V.sousTitre ? `<p class="sub">${esc(V.sousTitre)}</p>` : ''}</div>
     ${photos.length > 1 ? '<button type="button" id="hero-pause" aria-label="Mettre les photos en pause">❚❚</button>' : ''}
   </header>
-  <div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p></div>
+  <div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p>${(({ n, noms }) => n ? `<p class="d">${n} voyageur${n > 1 ? 's' : ''}${noms.length ? ' : ' + esc(noms.join(', ')) : ''}</p>` : '')(voyageurs())}</div>
   <div class="card" id="aujourdhui" hidden></div>
   ${m ? `<div class="card" id="meteo">
     <p class="k" id="meteo-titre"></p><div class="week" id="meteo-jours"></div>

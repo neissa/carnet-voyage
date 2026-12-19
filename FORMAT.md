@@ -44,6 +44,7 @@ d'enregistrement sur le téléphone. Donc :
 | `fin` | oui | Dernier jour du séjour, égal ou après `debut`. |
 | `onglets` | oui | Liste non vide d'onglets (voir plus bas). Le premier est l'accueil. |
 | `id` | conseillé | Identifiant stable du voyage, par exemple `lisbonne-2027`. Sert de nom au fichier exporté. Le téléphone garde plusieurs voyages, reconnus par leur `id` : importer un fichier de même `id` met le voyage à jour en gardant les saisies, un `id` nouveau ajoute un voyage. Sans `id`, c'est `titre` qui sert. |
+| `voyageurs` | non | Qui voyage : un nombre (`5`), ou une liste de prénoms (`["Ana", "Luis"]`). Affiché sur l'accueil ; à partir de 5, la ligne « Applis » d'un trajet en VTC ou en taxi conseille de commander un van. |
 | `depart` | non | Jour où l'on quitte la maison, s'il précède `debut` (nuit en route). Le compte à rebours vise ce jour. |
 | `sousTitre` | non | Ligne sous le titre, par exemple les dates et le lieu. |
 | `fuseau` | non | Fuseau horaire IANA de la destination (`Europe/Lisbon`). Affiche l'heure là-bas et le décalage. |
@@ -148,10 +149,10 @@ Billets, tous deux facultatifs :
 - `app` (dans un lien) : nom de paquet Android simple (`com.exemple.appli`), sinon il est ignoré.
 
 - `mode` : `train`, `avion`, `vtc`, `taxi` ou `bus`. La page ajoute alors une ligne « Applis » avec les applis utiles
-  (train : SNCF Connect, OUIGO, Trainline, Google Wallet ; avion : la compagnie citée et Google Wallet ; vtc : Uber, Bolt,
-  Heetch ; taxi : G7, Uber ; bus : FlixBus, BlaBlaCar, Google Wallet). Sans `mode`, il est deviné d'après les mots de `k`,
+  (train : SNCF Connect, OUIGO, Trainline, Google Wallet ; avion : la compagnie citée et Google Wallet ; vtc : FREENOW, Uber, Bolt,
+  Heetch ; taxi : FREENOW, G7, Uber ; bus : FlixBus, BlaBlaCar, Google Wallet). Sans `mode`, il est deviné d'après les mots de `k`,
   `titre` et `lignes` (« Train · OUIGO 7660 », « Vol · Delta DL221 », « VTC »). Une appli nommée dans ces mots passe en tête.
-- `applis` : pour choisir soi-même, une liste parmi `wallet`, `sncf-connect`, `ouigo`, `trainline`, `eurostar`, `uber`,
+- `applis` : pour choisir soi-même, une liste parmi `wallet`, `sncf-connect`, `ouigo`, `trainline`, `eurostar`, `freenow`, `uber`,
   `bolt`, `heetch`, `g7`, `flixbus`, `blablacar`, `air-france`, `klm`, `delta`, `transavia`, `easyjet`, `ryanair`,
   `lufthansa`, `finnair`. `[]` : aucune. Inutile donc d'écrire des liens « Ouvrir dans l'appli … » à la main.
 
