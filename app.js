@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 14, date: '2026-12-19T18:50:09+01:00' };
+const APP = { version: 15, date: '2026-12-19T19:09:12+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -212,6 +212,14 @@ const voyageurs = (v = V) => { const l = v?.voyageurs; return Array.isArray(l) ?
 const VAN = 5;   // from this many travellers a standard car (4 seats) is too small
 // "applis" in the file wins; else the list follows "mode", itself guessed from the journey's words when absent.
 // An app named in those words (OUIGO, Delta...) comes first.
+// Uber is the only ride service with a documented link that carries both ends of the ride (developer.uber.com, deep links).
+// Needs "gps": [lat, lng] on "de" and "a"; without them, the plain link.
+function uber(b) {
+  const p = x => Array.isArray(x?.gps) && x.gps.length === 2 && x.gps.every(Number.isFinite) && Math.abs(x.gps[0]) <= 90 && Math.abs(x.gps[1]) <= 180
+    ? encodeURIComponent(JSON.stringify({ latitude: x.gps[0], longitude: x.gps[1], addressLine1: String(x.lieu || '').slice(0, 80) })) : '';
+  const d = p(b.de), a = p(b.a);
+  return d && a ? `https://m.uber.com/looking?pickup=${d}&drop[0]=${a}` : '';
+}
 function applis(b) {
   const mots = [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
   const mode = b.mode || (/\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch|freenow)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
@@ -219,10 +227,11 @@ function applis(b) {
   const l = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
     : !Object.hasOwn(PAR_MODE, mode) ? [] : [...new Set([...Object.keys(APPLIS).filter(nomme), ...PAR_MODE[mode]])].sort((x, y) => nomme(y) - nomme(x));
   const n = voyageurs().n, van = (mode === 'vtc' || mode === 'taxi') && n >= VAN ? ` · ${n} voyageurs : commander un van` : '';
-  return l.length ? `<p class="d">Applis : ${l.map(k => `<a ${attrsLien({ lien: APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`).join(' · ')}${van}</p>` : '';
+  return l.length ? `<p class="d">Applis : ${l.map(k => { const pre = k === 'uber' && uber(b); return `<a ${attrsLien({ lien: pre || APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}${pre ? ' (trajet prérempli)' : ''}</a>`; }).join(' · ')}${van}</p>` : '';
 }
 console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' })) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }))
   && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' })) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
+  && uber({ de: { gps: [48.7, 2.2], lieu: 'A' }, a: { gps: [48.8, 2.3] } }).startsWith('https://m.uber.com/looking?pickup=%7B%22latitude%22%3A48.7') && uber({ de: { gps: ['x', 2] }, a: { gps: [1, 2] } }) === ''
   && applis({ k: 'Navette' }) === '' && /Uber/.test(applis({ mode: 'vtc' })) && applis({ k: 'Train', applis: [] }) === '', 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 const BLOCS = {

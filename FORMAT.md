@@ -217,6 +217,10 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
   téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
   true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
 
+### Trajet en VTC : départ et arrivée préremplis
+
+Sur un `trajet` en VTC ou en taxi, ajoutez les coordonnées aux deux bouts : `"de": { "heure": "05:00", "lieu": "Hôtel", "gps": [48.7261, 2.2654] }`, de même pour `a`. Le lien Uber de la ligne « Applis » ouvre alors Uber avec le départ et l'arrivée déjà remplis. Uber est le seul service à documenter un tel lien ; les autres applis s'ouvrent sans trajet, et Google Maps n'a pas de mode VTC.
+
 ## Mise à jour partielle
 
 Pour changer une partie d'un voyage déjà importé sans tout réécrire, livrez un fichier de mise à jour au lieu du voyage
