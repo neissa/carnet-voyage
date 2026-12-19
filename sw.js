@@ -1,5 +1,5 @@
 // Offline cache for the trip notebook. Bump VERSION when any file changes.
-const VERSION = 'carnet-v19';
+const VERSION = 'carnet-v20';
 // Photos named in a trip file are cached the first time they are shown (see fetch below).
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 

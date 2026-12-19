@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 19, date: '2026-12-19T20:03:12+01:00' };
+const APP = { version: 20, date: '2026-12-19T20:20:50+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -919,7 +919,10 @@ $('#voyage-url-ok').addEventListener('click', async () => {
     await installer(await r.text());
   } catch (err) {
     etat.textContent = 'Import impossible : ' + (err instanceof SyntaxError ? 'cette adresse ne donne pas un fichier JSON.'
-      : err instanceof TypeError ? 'le site ne répond pas, ou il n\'autorise pas la lecture depuis une autre page.' : err.message);
+      : !(err instanceof TypeError) ? err.message
+      // Google refuses downloads asked by another site's page (checked: 403 on cross-site requests).
+      : /(^|\.)google(usercontent)?\.com$/i.test(new URL(u).hostname) ? 'Google Drive refuse les téléchargements demandés par une autre appli. Téléchargez le fichier depuis Drive, puis importez-le avec le bouton du dessus.'
+      : 'le site ne répond pas, ou il n\'autorise pas la lecture depuis une autre page.');
   }
 });
 $('#lien-gerer')?.addEventListener('click', () => {
