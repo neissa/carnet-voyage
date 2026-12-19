@@ -5,6 +5,8 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+// Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
+const APP = { version: 10, date: '2026-12-19T18:22:45+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -46,6 +48,47 @@ function lireVoyage(texte) {
   });
   return v;
 }
+// A partial update: { "miseAJour": "<trip id>", "racine": {…}, "remplacer": [objects with an id], "ajouter": [{ "dans", "avant", "element" }], "supprimer": [ids] }.
+// It changes only what it names in the trip already on this phone; the result is checked like a whole file.
+function majVoyage(base, m) {
+  const v = JSON.parse(JSON.stringify(base)), liste = x => Array.isArray(x) ? x : [];
+  const sup = new Set(liste(m.supprimer)), rem = new Map(liste(m.remplacer).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])), vus = new Set();
+  let trouve = null;
+  const walk = (o, cherche) => {
+    if (Array.isArray(o)) for (let i = o.length - 1; i >= 0; i--) {
+      const x = o[i], id = x && typeof x === 'object' ? x.id : undefined;
+      if (cherche !== undefined) { if (id === cherche) trouve = x; else walk(x, cherche); }
+      else if (sup.has(id)) o.splice(i, 1);
+      else if (rem.has(id)) { o[i] = rem.get(id); vus.add(id); }
+      else walk(x);
+    } else if (o && typeof o === 'object') Object.values(o).forEach(x => walk(x, cherche));
+  };
+  walk(v.onglets);
+  for (const [k, x] of Object.entries(m.racine && typeof m.racine === 'object' ? m.racine : {}))
+    if (!['id', 'onglets', '__proto__'].includes(k)) { if (x === null) delete v[k]; else v[k] = x; }
+  // A replaced tab that is not there yet is added at the end; anything else must exist.
+  rem.forEach((x, id) => { if (vus.has(id)) return; if (Array.isArray(x.blocs)) v.onglets.push(x); else throw new Error(`Mise à jour : rien ne porte l'id « ${id} » dans ce voyage.`); });
+  for (const a of liste(m.ajouter)) {
+    trouve = null; walk(v.onglets, a?.dans);
+    const l = trouve && ['blocs', 'items', 'jours', 'etapes', 'groupes'].map(k => trouve[k]).find(Array.isArray);
+    if (!l) throw new Error(`Mise à jour : « ${a?.dans} » n'est pas un onglet ou un bloc où ajouter.`);
+    const i = l.findIndex(x => x && x.id === a.avant);
+    l.splice(i < 0 ? l.length : i, 0, a.element);
+  }
+  return v;
+}
+// A whole trip, or a partial update of one: either way, the whole checked trip.
+function lireFichier(texte) {
+  if (texte.length > TAILLE_MAX) throw new Error('Fichier trop gros pour un voyage.');
+  const o = JSON.parse(texte);
+  if (!o || typeof o.miseAJour !== 'string') return lireVoyage(texte);
+  const brut = store.get(VOYAGE + o.miseAJour);
+  if (!brut && !o.racine?.titre) throw new Error(`cette mise à jour concerne le voyage « ${o.miseAJour} », qui n'est pas sur ce téléphone. Importez d'abord le voyage entier.`);
+  return lireVoyage(JSON.stringify(majVoyage(brut ? JSON.parse(brut) : { id: o.miseAJour, onglets: [] }, o)));
+}
+console.assert((v => v.titre === 'N' && v.id === 'x' && v.onglets.length === 2 && v.onglets[0].blocs.map(b => b.id).join() === 'n,b' && v.onglets[0].blocs[1].k === 2 && v.sousTitre === undefined)(
+  majVoyage({ id: 'x', titre: 'T', sousTitre: 's', onglets: [{ id: 'a', blocs: [{ id: 'b', k: 1 }, { id: 'c' }] }] },
+    { racine: { titre: 'N', sousTitre: null, id: 'pirate' }, remplacer: [{ id: 'b', k: 2 }, { id: 'z', blocs: [] }], supprimer: ['c'], ajouter: [{ dans: 'a', avant: 'b', element: { id: 'n' } }] })), 'mise à jour partielle');
 console.assert(lireVoyage('{"titre":"T","debut":"2027-01-02","fin":"2027-01-03","onglets":[{"id":"a","blocs":[]}]}').titre === 'T'
   && (() => { try { lireVoyage('{"titre":"T","debut":"2027-01-03","fin":"2027-01-02","onglets":[]}'); return false; } catch { return true; } })(), 'voyage : contrôle du fichier');
 // Several trips live on the phone, each under its own key, with its own entries (ticks, notes, times) and caches.
@@ -141,6 +184,41 @@ function item(it) {
   }
   return `<li${id(it)}>${corps}${dd(it.d)}${champs(it.champs)}</li>`;
 }
+// Apps worth opening for a journey: name, web address the app answers to (the website opens when the app is missing), Android package.
+const APPLIS = {
+  wallet: ['Google Wallet', 'https://wallet.google.com/', 'com.google.android.apps.walletnfcrel'],
+  'sncf-connect': ['SNCF Connect', 'https://www.sncf-connect.com/app/trips', 'com.vsct.vsc.mobile.horaireetresa.android'],
+  ouigo: ['OUIGO', 'https://www.ouigo.com/', 'com.sncf.ouigo'],
+  trainline: ['Trainline', 'https://www.thetrainline.com/my-account/bookings', 'com.thetrainline'],
+  eurostar: ['Eurostar', 'https://www.eurostar.com/', 'com.eurostar.androidapp'],
+  uber: ['Uber', 'https://m.uber.com/ul/', 'com.ubercab'],
+  bolt: ['Bolt', 'https://bolt.eu/', 'ee.mtakso.client'],
+  heetch: ['Heetch', 'https://www.heetch.com/', 'com.heetch'],
+  g7: ['G7', 'https://www.g7.fr/', 'fr.taxisg7.grandpublic'],
+  flixbus: ['FlixBus', 'https://www.flixbus.fr/', 'de.flixbus.app'],
+  blablacar: ['BlaBlaCar', 'https://www.blablacar.fr/', 'com.comuto'],
+  'air-france': ['Air France', 'https://wwws.airfrance.fr/trip', 'com.airfrance.android.dinamoprd'],
+  klm: ['KLM', 'https://www.klm.fr/trip', 'com.afklm.mobile.android.gomobile.klm'],
+  delta: ['Delta', 'https://www.delta.com/mytrips/', 'com.delta.mobile.android'],
+  transavia: ['Transavia', 'https://www.transavia.com/', 'com.transavia.android'],
+  easyjet: ['easyJet', 'https://www.easyjet.com/', 'com.mttnow.droid.easyjet'],
+  ryanair: ['Ryanair', 'https://www.ryanair.com/', 'com.ryanair.cheapflights'],
+  lufthansa: ['Lufthansa', 'https://www.lufthansa.com/', 'com.lufthansa.android.lufthansa'],
+  finnair: ['Finnair', 'https://www.finnair.com/', 'com.finnair'],
+};
+const PAR_MODE = { train: ['sncf-connect', 'ouigo', 'trainline', 'wallet'], avion: ['wallet'], vtc: ['uber', 'bolt', 'heetch'], taxi: ['g7', 'uber'], bus: ['flixbus', 'blablacar', 'wallet'] };
+// "applis" in the file wins; else the list follows "mode", itself guessed from the journey's words when absent.
+// An app named in those words (OUIGO, Delta...) comes first.
+function applis(b) {
+  const mots = [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
+  const mode = b.mode || (/\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
+  const nomme = k => mots.includes(APPLIS[k][0].toLowerCase());
+  const l = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
+    : !Object.hasOwn(PAR_MODE, mode) ? [] : [...new Set([...Object.keys(APPLIS).filter(nomme), ...PAR_MODE[mode]])].sort((x, y) => nomme(y) - nomme(x));
+  return l.length ? `<p class="d">Applis : ${l.map(k => `<a ${attrsLien({ lien: APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`).join(' · ')}</p>` : '';
+}
+console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' })) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }))
+  && applis({ k: 'Navette' }) === '' && /Uber/.test(applis({ mode: 'vtc' })) && applis({ k: 'Train', applis: [] }) === '', 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
@@ -148,7 +226,7 @@ const BLOCS = {
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
   // A ticket added on this phone (saved under "billet-<id>") shows like "qr" or "wallet" from the file.
   trajet: b => { const billet = (b.id && store.get(P + 'billet-' + b.id)) || '', url = /^https:\/\//i.test(billet), photo = PHOTO.test(billet), qr = b.qr || (!url && !photo && billet), wallet = b.wallet || (url && billet);
-    return carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(qr ? [{ texte: 'Afficher le QR code du billet', qr }] : []), ...(photo ? [{ texte: 'Afficher le code du billet', photo: b.id }] : []), ...(wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: wallet }] : []), ...(b.liens || []), ...(b.id ? [{ texte: billet ? 'Changer ou retirer le billet ajouté' : 'Ajouter un billet (QR code ou lien Wallet)', billet: b.id }] : [])])}${champs(b.champs)}`); },
+    return carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(qr ? [{ texte: 'Afficher le QR code du billet', qr }] : []), ...(photo ? [{ texte: 'Afficher le code du billet', photo: b.id }] : []), ...(wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: wallet }] : []), ...(b.liens || []), ...(b.id ? [{ texte: billet ? 'Changer ou retirer le billet ajouté' : 'Ajouter un billet (QR code ou lien Wallet)', billet: b.id }] : [])])}${applis(b)}${champs(b.champs)}`); },
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,
   frise: b => frise(b.etapes || []),
@@ -222,6 +300,7 @@ function accueil() {
     <p><a href="https://www.google.com/search?q=${encodeURIComponent('météo ' + (m.lieu || V.titre))}" data-sheet="meteo">Prévisions météo</a>${m.aurores ? ' · <a href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast" data-sheet="aurores">Prévision d\'aurores</a>' : ''}</p>
   </div>` : ''}`;
 }
+const dateVersion = d => isNaN(Date.parse(d)) ? '?' : new Date(d).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 // The trips on this phone, then import, export and the QR code copy; on the home tab (and alone when there is no trip).
 const jourFr = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const partage = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
@@ -237,7 +316,11 @@ const partage = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
     <button type="button" class="tint" id="voyage-export">Exporter « ${esc(V.titre)} » (fichier JSON)</button>
     <button type="button" class="tint" id="voyage-agenda">Mettre le voyage dans l'agenda</button>
     <p class="d">Crée un fichier d'agenda (.ics) avec chaque étape des trajets et chaque jour du programme. Ouvrez-le avec Google Agenda pour tout ajouter d'un coup.</p>` : ''}
-  </div>`;
+  </div>
+  <h2>Appli</h2>
+  <div class="card"><p style="margin-top:0">Version ${APP.version} du ${esc(dateVersion(APP.date))}</p>
+    <p class="d" id="maj-etat" aria-live="polite"></p>
+    <button type="button" class="tint" id="maj">Chercher une mise à jour</button></div>`;
 
 function rendre() {
   const app = document.getElementById('app'), nav = document.getElementById('tabbar');
@@ -692,8 +775,8 @@ function saisies() {
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); if (k.startsWith(P) && v && !PHOTO.test(v)) all[k.slice(P.length)] = v; }   // ticket photos are too heavy for QR codes
   return all;
 }
-async function morceaux() {
-  const z = b64.to(await pipe(new TextEncoder().encode(JSON.stringify({ voyage: V, saisies: saisies() })), new CompressionStream('deflate-raw')));
+async function morceaux(charge) {
+  const z = b64.to(await pipe(new TextEncoder().encode(JSON.stringify(charge)), new CompressionStream('deflate-raw')));
   const lot = Math.random().toString(36).slice(2, 6), n = Math.ceil(z.length / MORCEAU);
   return Array.from({ length: n }, (_, i) => `${QR_PREFIX}${lot}:${i + 1}/${n}:${z.slice(i * MORCEAU, (i + 1) * MORCEAU)}`);
 }
@@ -701,35 +784,51 @@ const lireMorceau = t => { const m = /^CARNET:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t)
 console.assert((m => m.lot === 'ab1' && m.i === 2 && m.n === 3 && m.data === 'xy:z')(lireMorceau('CARNET:ab1:2/3:xy:z')) && lireMorceau('autre') === null && lireMorceau('CARNET:a:1/99999999:x') === null, 'QR : lecture d\'un morceau');
 async function recevoir(pieces) {
   const o = JSON.parse(new TextDecoder().decode(await pipe(b64.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
-  const v = lireVoyage(JSON.stringify(o.voyage));
+  const v = lireFichier(JSON.stringify(o.voyage));
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
-  supprimerVoyage(id);
+  // A whole trip replaces the one here with its entries; a partial one only adds to it.
+  if (typeof o.voyage.miseAJour !== 'string') supprimerVoyage(id);
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
 }
 const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
 let camera = null;
-$('#qr-montrer')?.addEventListener('click', async () => {
-  const codes = await morceaux(), svgs = codes.map(c => qrEncode([...new TextEncoder().encode(c)])).map(m => m && qrSvg(m));
+// What to pass on: everything, or the ticked tabs only (sent as a partial update, so the rest of the other phone's trip stays).
+$('#qr-montrer')?.addEventListener('click', () => {
+  ouvrir('Transmettre', `<p>Cochez ce que vous voulez transmettre.</p>
+    <ul class="list checks">${V.onglets.map((o, i) => `<li><label class="check"><input type="checkbox" data-onglet="${i}" checked><span>${esc(o.titre || o.id)}</span></label></li>`).join('')}
+    <li><label class="check"><input type="checkbox" data-saisies checked><span>Mes notes, cases cochées et horaires</span></label></li></ul>
+    <p>Tout coché : le voyage entier remplace celui de l'autre téléphone, avec ses saisies. Sinon, seuls les onglets cochés y sont ajoutés ou remplacés, et le reste de son voyage ne change pas.</p>
+    <button type="button" class="tint" id="qr-go">Afficher les QR codes</button>`);
+  $('#qr-go').addEventListener('click', () => {
+    const tabs = [...sheet.querySelectorAll('[data-onglet]')].filter(c => c.checked).map(c => V.onglets[+c.dataset.onglet]), avec = sheet.querySelector('[data-saisies]').checked;
+    if (!tabs.length && !avec) return;
+    const { onglets, id, ...racine } = V;
+    montrerQR(tabs.length === V.onglets.length && avec ? { voyage: V, saisies: saisies() } : { voyage: { miseAJour: idVoyage(V), racine, remplacer: tabs }, saisies: avec ? saisies() : {} });
+  });
+});
+async function montrerQR(charge) {
+  const codes = await morceaux(charge), svgs = codes.map(c => qrEncode([...new TextEncoder().encode(c)])).map(m => m && qrSvg(m));
   if (svgs.some(s => !s)) { ouvrir('QR codes', '<p>Impossible de fabriquer les QR codes.</p>'); return; }
   ouvrir('Transmettre le voyage', `<div id="qr-vue"></div><p id="qr-num" style="text-align:center;font-weight:600"></p>
     <div class="move" style="margin:0 16px"><button type="button" data-pas="-1">‹ Précédent</button><button type="button" data-pas="0">Pause</button><button type="button" data-pas="1">Suivant ›</button></div>
-    <p>Sur l'autre téléphone, ouvrez l'appli (même vide), touchez « Lire un QR code » et visez cet écran. Les ${codes.length} codes défilent tout seuls ; il les récupère dans n'importe quel ordre. Le voyage et toutes vos saisies remplacent les siens.</p>`);
+    <p>Sur l'autre téléphone, ouvrez l'appli (même vide), touchez « Lire un QR code » et visez cet écran. Les ${codes.length} codes défilent tout seuls ; il les récupère dans n'importe quel ordre. Il vous demande confirmation avant d'enregistrer.</p>`);
   let i = 0, auto = codes.length > 1;
   const voir = () => { $('#qr-vue').innerHTML = svgs[i]; $('#qr-num').textContent = `Code ${i + 1} sur ${codes.length}`; };
   voir();
   const timer = setInterval(() => { if (auto && sheet.open) { i = (i + 1) % codes.length; voir(); } }, 1000);
   sheet.addEventListener('close', () => clearInterval(timer), { once: true });
-  $('#sheet-corps').addEventListener('click', e => {
+  // .onclick, not addEventListener: the sheet's body outlives each opening, and listeners would pile up.
+  $('#sheet-corps').onclick = e => {
     const b = e.target.closest('[data-pas]');
     if (!b) return;
     const d = +b.dataset.pas;
     if (d === 0) { auto = !auto; b.textContent = auto ? 'Pause' : 'Défiler'; return; }
     auto = false; sheet.querySelector('[data-pas="0"]').textContent = 'Défiler';
     i = (i + d + codes.length) % codes.length; voir();
-  });
-});
+  };
+}
 async function lireQR() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
     ouvrir('Lire un QR code', '<p>Ce navigateur ne sait pas lire les QR codes. Ouvrez l\'appli dans Chrome sur Android.</p>'); return;
@@ -751,7 +850,7 @@ async function lireQR() {
     if (lot) $('#scan-etat').textContent = `${n} code${n > 1 ? 's' : ''} sur ${recus.length} reçu${n > 1 ? 's' : ''}. Continuez de viser l'écran.`;
     if (lot && n === recus.length) {
       sheet.close();
-      if (!confirm('Ajouter le voyage reçu à ce téléphone ? S\'il y est déjà, il est remplacé, avec ses notes et cases cochées.')) return;
+      if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
       try { await recevoir(recus); location.reload(); }
       catch { alert('Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
       return;
@@ -771,7 +870,7 @@ document.addEventListener('click', e => {
 
 // ---- Trip file: import, export, example ----
 async function installer(texte) {
-  const v = lireVoyage(texte);
+  const v = lireFichier(texte);
   // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
   const id = idVoyage(v);
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
@@ -874,6 +973,24 @@ $('#voyage-exemple')?.addEventListener('click', async () => {
   try { await installer(await (await fetch('exemple.json')).text()); }
   catch { $('#voyage-etat').textContent = 'Exemple indisponible : il faut du réseau la première fois.'; }
 });
+
+// ---- App version: says when a newer one is online, and installs it (trips and entries stay, they are not in the cache) ----
+async function chercherMaj(dire) {
+  const etat = $('#maj-etat'), b = $('#maj');
+  if (!b) return;
+  try {
+    const d = await (await fetch('version.json', { cache: 'no-store' })).json();
+    if (+d.version > APP.version) { etat.textContent = `Version ${+d.version} du ${dateVersion(d.date)} disponible.`; b.textContent = 'Installer la mise à jour'; b.dataset.pret = '1'; }
+    else if (dire) etat.textContent = 'Vous avez la dernière version.';
+  } catch { if (dire) etat.textContent = 'Vérification impossible : pas de réseau.'; }
+}
+$('#maj')?.addEventListener('click', async e => {
+  if (!e.currentTarget.dataset.pret) return chercherMaj(true);
+  // Drop the offline copy so the reload fetches the new files.
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  location.reload();
+});
+chercherMaj(false);
 
 // On Android, route links open the Google Maps app, and links marked "app" open that app (train, hotel...).
 // Without the app, Android shows the same page on the web.

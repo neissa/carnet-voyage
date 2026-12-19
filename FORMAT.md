@@ -149,6 +149,14 @@ Billets, tous deux facultatifs :
 - Si le bloc a un `id`, l'utilisateur peut aussi ajouter lui-même un billet depuis l'appli (lien Wallet, ou code lu
   avec l'appareil photo) : donnez donc un `id` à chaque `trajet`.
 
+- `mode` : `train`, `avion`, `vtc`, `taxi` ou `bus`. La page ajoute alors une ligne « Applis » avec les applis utiles
+  (train : SNCF Connect, OUIGO, Trainline, Google Wallet ; avion : la compagnie citée et Google Wallet ; vtc : Uber, Bolt,
+  Heetch ; taxi : G7, Uber ; bus : FlixBus, BlaBlaCar, Google Wallet). Sans `mode`, il est deviné d'après les mots de `k`,
+  `titre` et `lignes` (« Train · OUIGO 7660 », « Vol · Delta DL221 », « VTC »). Une appli nommée dans ces mots passe en tête.
+- `applis` : pour choisir soi-même, une liste parmi `wallet`, `sncf-connect`, `ouigo`, `trainline`, `eurostar`, `uber`,
+  `bolt`, `heetch`, `g7`, `flixbus`, `blablacar`, `air-france`, `klm`, `delta`, `transavia`, `easyjet`, `ryanair`,
+  `lufthansa`, `finnair`. `[]` : aucune. Inutile donc d'écrire des liens « Ouvrir dans l'appli … » à la main.
+
 ### `texte` : une carte de texte libre
 
 `{ "type": "texte", "k", "lignes", "liens", "champs" }`.
@@ -209,6 +217,35 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
 - `champs` : `[{ "id", "label", "placeholder", "lignes", "brut", "haut" }]`, zones de saisie enregistrées sur le
   téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
   true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
+
+## Mise à jour partielle
+
+Pour changer une partie d'un voyage déjà importé sans tout réécrire, livrez un fichier de mise à jour au lieu du voyage
+entier. Il s'importe par le même bouton, et les notes et cases cochées de l'utilisateur sont conservées.
+
+```json
+{
+  "miseAJour": "exemple-lisbonne",
+  "racine": { "sousTitre": "14 → 17 mai 2027", "fin": "2027-05-17", "source": null },
+  "remplacer": [ { "type": "trajet", "id": "vol", "k": "Vol aller", "de": { "heure": "07:40", "lieu": "Paris" }, "a": { "heure": "09:20", "lieu": "Lisbonne" } } ],
+  "ajouter": [ { "dans": "sejour", "avant": "contacts", "element": { "type": "liste", "id": "parking", "titre": "Parking", "items": [] } } ],
+  "supprimer": [ "ancienne-note" ]
+}
+```
+
+- `miseAJour` (obligatoire) : l'`id` du voyage visé (son `titre` s'il n'a pas d'`id`). Le voyage doit déjà être sur le
+  téléphone, sauf si `racine` contient au moins `titre`, `debut` et `fin` et `remplacer` des onglets.
+- `racine` : champs de la racine à poser ; `null` retire le champ. `id` et `onglets` ne se changent pas ici.
+- `remplacer` : objets complets portant un `id` (onglet, bloc, ligne de `liste`, jour de `programme`). Chacun prend la
+  place de l'objet qui a cet `id`. Un onglet dont l'`id` n'existe pas encore est ajouté à la fin ; tout autre `id`
+  inconnu fait refuser le fichier.
+- `ajouter` : `element` est inséré dans l'onglet ou le bloc d'`id` `dans` (dans ses `blocs`, `items`, `jours`, `etapes`
+  ou `groupes`), avant l'élément d'`id` `avant`, sinon à la fin.
+- `supprimer` : `id` des objets à retirer.
+- Ordre d'application : `supprimer` et `remplacer`, puis `racine`, puis `ajouter`. Le résultat doit respecter toutes les
+  règles de ce document (un jour de `programme` par date, `id` uniques).
+- Donnez donc un `id` à tout ce qui pourra changer. Pour préparer une mise à jour, demandez à l'utilisateur le fichier
+  actuel (bouton « Exporter ») : c'est lui qui fait foi.
 
 ## Organisation conseillée
 

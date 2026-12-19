@@ -1,5 +1,5 @@
 // Offline cache for the trip notebook. Bump VERSION when any file changes.
-const VERSION = 'carnet-v9';
+const VERSION = 'carnet-v10';
 // Photos named in a trip file are cached the first time they are shown (see fetch below).
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
@@ -17,7 +17,8 @@ self.addEventListener('activate', e => {
 // Serve from cache at once, refresh the cache in the background when online.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // version.json always comes from the network: it tells whether a newer app is online.
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/version.json')) return;
   e.respondWith(caches.open(VERSION).then(async cache => {
     const hit = await cache.match(e.request, { ignoreSearch: true });
     const fresh = fetch(e.request, { cache: 'no-cache' }).then(res => {
