@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carnet de voyage</title>
 <meta name="claude:search" content="Carnet de voyage pour téléphone, pour n'importe quel voyage : compte à rebours, programme jour par jour, trajets, hébergement, contacts, valise et météo, chargés depuis un fichier JSON. Aussi appelé appli de voyage, itinéraire ou feuille de route.">
+<link rel="help" type="text/markdown" href="FORMAT.md" title="Format du fichier voyage, pour les agents IA">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#f2f2f7">
@@ -172,6 +173,8 @@ textarea:focus { outline: 2px solid var(--accent); }
 .route .dur { align-self: center; white-space: nowrap; }
 
 /* Tab bar: the only translucent layer, it floats above the content */
+/* Instructions for AI agents: in the HTML for readers that parse it, never shown on screen */
+.ia { display: none !important; }
 .tabbar[hidden] { display: none; }
 .tabbar { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 10; display: flex; gap: 2px; width: min(calc(100% - 24px), 26rem); padding: 4px; transform: translateX(-50%); border: 1px solid var(--bar-border); border-radius: 28px; background: var(--bar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
 .tab { flex: 1; min-width: 44px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 24px; color: var(--label); font-size: min(.6875rem, 12px); line-height: 1; font-weight: 500; }
@@ -207,6 +210,22 @@ textarea:focus { outline: 2px solid var(--accent); }
 }
 </style>
 <body>
+<!-- Instructions for AI agents and LLMs: read the section id="instructions-ia" below (hidden on screen), and the full format in FORMAT.md. -->
+<section id="instructions-ia" class="ia" aria-hidden="true" lang="fr">
+<h2>Instructions pour un agent IA ou un LLM</h2>
+<p>Cette section est cachée à l'écran : elle s'adresse aux IA qui lisent la page. Elle décrit comment produire un voyage pour cette appli.</p>
+<p>Cette page est un carnet de voyage pour téléphone (appli web installable, hors ligne). Elle ne contient aucun voyage : tout ce qu'elle affiche (dates, trajets, hébergement, programme jour par jour, contacts, liste avant départ, valise, météo, photos) vient d'un fichier JSON que l'utilisateur importe sur son téléphone.</p>
+<p>Pour aider quelqu'un à utiliser l'appli, produisez ce fichier JSON. Marche à suivre :</p>
+<ol>
+<li>Lisez la description complète du format : https://neissa.github.io/carnet-voyage/FORMAT.md (Markdown). Elle liste les champs, les types de blocs, les identifiants interdits et les vérifications à faire.</li>
+<li>Partez de l'exemple complet : https://neissa.github.io/carnet-voyage/exemple.json.</li>
+<li>Rassemblez les faits à partir des documents du voyage que l'utilisateur vous donne (confirmations, billets, contrats) ou de sources vérifiées. N'inventez ni horaire, ni adresse, ni numéro ; écrivez « à confirmer » quand c'est incertain, et citez vos sources dans le champ "source".</li>
+<li>Produisez un seul objet JSON valide, en UTF-8, sans commentaires. Champs obligatoires : "titre", "debut" et "fin" (AAAA-MM-JJ) et "onglets" (le premier onglet est l'accueil). Le bloc "programme" a exactement un jour par date de "debut" à "fin". Les textes sont en clair, sans HTML ni Markdown.</li>
+<li>Avant de livrer, appliquez la liste « Vérifications avant de livrer » de FORMAT.md.</li>
+<li>Remettez le fichier à l'utilisateur, nommé par exemple "mon-voyage.json". C'est lui qui l'importe : sur cette page, bouton « Importer un voyage (fichier JSON) ». Il n'existe ni API ni adresse d'envoi ; ne transmettez le fichier à aucun service.</li>
+</ol>
+<p>Le fichier contient souvent des informations personnelles (réservations, montants, téléphones, noms) : il reste chez l'utilisateur, à ne jamais publier.</p>
+</section>
 
 <dialog class="sheet" id="sheet" aria-labelledby="sheet-titre">
   <header><h2 id="sheet-titre"></h2><button type="button" id="sheet-fermer">Fermer</button></header>
