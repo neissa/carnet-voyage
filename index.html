@@ -10,7 +10,9 @@
 <link rel="help" type="text/markdown" href="FORMAT.md" title="Format du fichier voyage, pour les agents IA">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#f2f2f7">
+<!-- The phone's bars above and below the app take the page background, in light and in dark. -->
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <style>
 /* Layout: one phone-width column on a grouped background, white inset lists and cards,
    five views switched by a floating tab bar at the bottom. System font, one blue accent. */
@@ -51,7 +53,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg-grouped); }
 body { margin: 0; background: var(--bg-grouped); color: var(--label); font: 400 1.0625rem/1.3 var(--font); -webkit-font-smoothing: antialiased; }
 main { max-width: 40rem; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 16px calc(env(safe-area-inset-bottom) + 104px); }
 a { color: var(--accent-text); text-decoration: none; }
