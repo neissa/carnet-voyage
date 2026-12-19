@@ -356,7 +356,8 @@ function item(it) {
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
-  cases: b => `<ul class="list checks">${(b.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`,
+  // "groupes" splits one checklist into titled parts (a packing list by category).
+  cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
   trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${champs(b.champs)}`),
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,

@@ -97,7 +97,7 @@ Chaque bloc a un `type` et peut avoir :
 | `id` | Pour y faire un lien (`#id`). |
 | `titre` | Titre de section au-dessus du bloc. |
 | `pied` | Note en petit sous le bloc. |
-| `pliable` | `true` sur **un seul** bloc, en général la liste `cases` « Avant le départ » : il est ouvert avant le départ, replié ensuite, et l'accueil compte ses cases non cochées. Exige un `titre`. |
+| `pliable` | `true` : le bloc est ouvert avant le départ et replié ensuite (liste « Avant le départ », valise). Exige un `titre`. L'accueil compte les cases non cochées du **premier** bloc pliable du fichier. |
 
 ### `liste` : lignes d'informations
 
@@ -121,6 +121,9 @@ Chaque bloc a un `type` et peut avoir :
 
 `{ "type": "cases", "items": [{ "id", "texte", "echeance" }] }`. `id` obligatoire et unique ; `echeance` (facultatif)
 s'affiche en rouge au-dessus (« Avant le 14 janvier »). Les cases cochées restent sur le téléphone.
+
+Pour une liste en plusieurs parties (une valise par catégorie), remplacez `items` par
+`"groupes": [{ "titre": "Papiers", "items": [ … ] }, … ]`.
 
 ### `trajet` : un déplacement
 
@@ -206,7 +209,8 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
 
 ## Organisation conseillée
 
-1. **Accueil** (`maison`) : `cases` pliable « Avant le départ », puis une `liste` de raccourcis (`#contacts`).
+1. **Accueil** (`maison`) : `cases` pliable « Avant le départ », une `cases` pliable « Valise » en `groupes`, puis une
+   `liste` de raccourcis (`#contacts`).
 2. **Programme** (`calendrier`) : le bloc `programme`.
 3. **Trajet** (`train`) : une `frise` par journée de voyage, un `trajet` par train, vol ou bus avec ses détails,
    les nuits en route dans une `liste`, et une `alarme` pour chaque réveil matinal.
@@ -214,7 +218,6 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
    « Sur place » (décalage horaire, monnaie, prises, climat), puis **Contacts** avec `"id": "contacts"` et le numéro
    d'urgence local en premier.
 5. Un onglet propre au voyage (`montagne`, `plage`, `carte`) : activités, webcams, carte.
-6. **Valise** (`valise`, `avantDepartSeulement: true`) : des blocs `cases` par catégorie.
 
 ## Vérifications avant de livrer
 
