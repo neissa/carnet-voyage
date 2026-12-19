@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 22, date: '2026-12-19T20:32:19+01:00' };
+const APP = { version: 23, date: '2026-12-19T20:57:57+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -813,6 +813,7 @@ async function recevoir(pieces) {
   if (typeof o.voyage.miseAJour !== 'string') supprimerVoyage(id);
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
+  annoncer(`« ${v.titre} » est chargé.`);
 }
 const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
 let camera = null;
@@ -891,12 +892,21 @@ document.addEventListener('click', e => {
 });
 
 // ---- Trip file: import, export, example ----
+// A short confirmation shown after the page reloads (an import reloads it): kept for the next load, then shown once.
+const annoncer = m => { try { sessionStorage.setItem('toast', m); } catch {} };
+function toast(m) {
+  const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m });
+  t.setAttribute('role', 'status');
+  document.body.append(t);
+  setTimeout(() => t.remove(), 4000);
+}
 async function installer(texte) {
   const v = lireFichier(texte);
   // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
   const id = idVoyage(v);
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
   localStorage.removeItem(cache(id) + 'ciel');
+  annoncer(`« ${v.titre} » est chargé.`);
   location.hash = ''; location.reload();
 }
 $('#voyage-import input').addEventListener('change', async e => {
@@ -1050,6 +1060,7 @@ if (V) {
 }
 show(location.hash);
 pret = true;
+try { const m = sessionStorage.getItem('toast'); sessionStorage.removeItem('toast'); if (m) toast(m); } catch {}
 
 // Installable app with offline cache where the host allows it (not in a Claude page).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
