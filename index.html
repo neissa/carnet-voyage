@@ -243,17 +243,6 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const P = 'carnet:';                 // entries made on the phone (ticks, notes, times); the QR code copies these
-const VOYAGE_KEY = 'carnet-voyage';  // the imported trip file
-// The first version of this app was for one trip only and saved under "laponie27:": move those entries over.
-try {
-  Object.keys(localStorage).filter(k => k.startsWith('laponie27')).forEach(k => {
-    const n = P + k.slice(10);
-    if (k.startsWith('laponie27:') && k !== 'laponie27:perso' && store.get(n) === null) store.set(n, localStorage.getItem(k));
-    localStorage.removeItem(k);
-  });
-} catch {}
-
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -275,8 +264,40 @@ function lireVoyage(texte) {
 }
 console.assert(lireVoyage('{"titre":"T","debut":"2027-01-02","fin":"2027-01-03","onglets":[{"id":"a","blocs":[]}]}').titre === 'T'
   && (() => { try { lireVoyage('{"titre":"T","debut":"2027-01-03","fin":"2027-01-02","onglets":[]}'); return false; } catch { return true; } })(), 'voyage : contrôle du fichier');
-let V = null;
-try { V = lireVoyage(store.get(VOYAGE_KEY)); } catch {}
+// Several trips live on the phone, each under its own key, with its own entries (ticks, notes, times) and caches.
+const VOYAGE = 'carnet-voyage:', ACTIF_KEY = 'carnet-actif';
+const idVoyage = v => String(v.id || v.titre);
+const prefixe = id => 'carnet:' + encodeURIComponent(id) + ':';        // entries; the QR codes copy these
+const cache = id => 'carnet-cache:' + encodeURIComponent(id) + ':';    // last forecast, map framing; not copied
+console.assert(!prefixe('a:b').startsWith(prefixe('a')), 'voyages : les saisies de deux voyages ne se mélangent pas');
+const cles = debut => { try { return Object.keys(localStorage).filter(k => k.startsWith(debut)); } catch { return []; } };
+try {
+  // Earlier versions kept a single trip ("carnet-voyage", entries under "carnet:"), and before that one hard-coded
+  // trip under "laponie27:": move both to the per-trip keys.
+  const ancien = store.get('carnet-voyage');
+  if (ancien !== null) {
+    const id = idVoyage(lireVoyage(ancien));
+    cles('carnet:').forEach(k => { store.set(prefixe(id) + k.slice(7), localStorage.getItem(k)); localStorage.removeItem(k); });
+    store.set(VOYAGE + id, ancien); store.set(ACTIF_KEY, id);
+    ['carnet-voyage', 'carnet-cache:ciel', 'carnet-cache:carte'].forEach(k => localStorage.removeItem(k));
+  }
+  cles('laponie27').forEach(k => {
+    const n = prefixe('laponie-2027') + k.slice(10);
+    if (k.startsWith('laponie27:') && k !== 'laponie27:perso' && store.get(n) === null) store.set(n, localStorage.getItem(k));
+    localStorage.removeItem(k);
+  });
+} catch {}
+function voyages() {
+  const l = [];
+  cles(VOYAGE).forEach(k => { try { l.push(lireVoyage(localStorage.getItem(k))); } catch {} });
+  return l.sort((a, b) => a.debut < b.debut ? -1 : 1);
+}
+function supprimerVoyage(id) {
+  [VOYAGE + id, ...cles(prefixe(id)), ...cles(cache(id))].forEach(k => localStorage.removeItem(k));
+}
+// The trip on screen: the one last chosen, else the earliest.
+const V = voyages().find(v => idVoyage(v) === store.get(ACTIF_KEY)) || voyages()[0] || null;
+const P = prefixe(V ? idVoyage(V) : '');
 
 // ---- Dates: whole days in the phone's calendar ----
 const jourN = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
@@ -315,13 +336,13 @@ const lignes = (l = []) => l.map(x => typeof x === 'string' ? `<p>${esc(x)}</p>`
 const champs = (l = []) => l.map((c, i) => `<label class="note"${i === 0 && c.haut ? ' style="margin-top:0"' : ''}>${esc(c.label)}<textarea id="${esc(c.id)}" rows="${+c.lignes || 1}" placeholder="${esc(c.placeholder || '')}"${c.brut ? ' autocapitalize="off" autocomplete="off" spellcheck="false"' : ''}></textarea></label>`).join('');
 const alarme = ({ h, m = 0, message = '' }) => `intent://#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${+h};i.android.intent.extra.alarm.MINUTES=${+m};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(message)};end`;
 function attrsLien(x) {
-  const href = x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
-  return `href="${esc(href)}"${x.app ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}`;
+  const href = x.qr ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
+  return `href="${esc(href)}"${x.app ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
 }
 const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>`).join('');
 function item(it) {
   const corps = kk(it.k) + esc(it.texte ?? it.tel ?? '');
-  if (it.lien || it.tel || it.alarme) {
+  if (it.lien || it.tel || it.alarme || it.qr) {
     const c = it.k ? '' : chev(/^#/.test(it.lien || '#') || it.alarme || it.fenetre ? '›' : '↗');
     return `<li class="tap"${id(it)}><a ${attrsLien(it)}>${corps}${c}</a>${dd(it.d)}${champs(it.champs)}</li>`;
   }
@@ -331,7 +352,7 @@ const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}
 const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   cases: b => `<ul class="list checks">${(b.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`,
-  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens(b.liens)}${champs(b.champs)}`),
+  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${champs(b.champs)}`),
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,
   frise: b => frise(b.etapes || []),
@@ -405,15 +426,20 @@ function accueil() {
     <p><a href="https://www.google.com/search?q=${encodeURIComponent('météo ' + (m.lieu || V.titre))}" data-sheet="meteo">Prévisions météo</a>${m.aurores ? ' · <a href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast" data-sheet="aurores">Prévision d\'aurores</a>' : ''}</p>
   </div>` : ''}`;
 }
-// Import, export and the QR code copy, on the home tab (and alone when no trip is loaded yet).
-const partage = () => `<h2>Voyage et partage</h2>
+// The trips on this phone, then import, export and the QR code copy; on the home tab (and alone when there is no trip).
+const jourFr = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const partage = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
+  <ul class="list">${voyages().map(v => `<li class="tap"><a href="#" data-voyage="${esc(idVoyage(v))}"${v === V || idVoyage(v) === idVoyage(V) ? ' aria-current="true"' : ''}>${kk(`Du ${jourFr(v.debut)} au ${jourFr(v.fin)}` + (idVoyage(v) === idVoyage(V) ? ' · affiché' : ''))}${esc(v.titre)}</a></li>`).join('')}</ul>` : ''}
+  <h2>${V ? 'Ajouter ou partager' : 'Ajouter un voyage'}</h2>
   <div class="card">
-    <p class="d" style="margin-top:0">Tout le voyage (dates, trajets, hébergement, programme, contacts) vient d'un fichier JSON. Importez-le sur chaque téléphone ; « Exporter le voyage » enregistre celui-ci pour l'envoyer à quelqu'un.</p>
+    <p class="d" style="margin-top:0">Chaque voyage (dates, trajets, hébergement, programme, contacts) vient d'un fichier JSON. Vous pouvez en garder plusieurs sur ce téléphone, chacun avec ses notes et ses cases cochées. Importer un voyage déjà présent le met à jour sans toucher à vos saisies.</p>
     <label class="tint" id="voyage-import" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Importer un voyage (fichier JSON)<input type="file" accept="application/json,.json" hidden></label>
-    ${V ? '<button type="button" class="tint" id="voyage-export">Exporter le voyage</button>' : '<button type="button" class="tint" id="qr-lire">Recevoir un voyage par QR code</button><button type="button" class="tint" id="voyage-exemple">Essayer avec un exemple</button>'}
+    ${V ? '' : '<button type="button" class="tint" id="qr-lire">Recevoir un voyage par QR code</button><button type="button" class="tint" id="voyage-exemple">Essayer avec un exemple</button>'}
     <p class="d" id="voyage-etat" aria-live="polite"></p>
-    ${V ? `<p class="d">Pour donner le voyage à quelqu'un, avec vos notes, cases cochées, horaires, chambres et Wi-Fi : affichez les QR codes ; sur l'autre téléphone, touchez « Lire un QR code ». Son voyage et ses saisies sont alors remplacés par les vôtres.</p>
-    <div class="move"><button type="button" id="qr-montrer">Afficher les QR codes</button><button type="button" id="qr-lire">Lire un QR code</button></div>` : ''}
+    ${V ? `<p class="d">Pour donner « ${esc(V.titre)} » à quelqu'un, avec vos notes, cases cochées, horaires, chambres et Wi-Fi : affichez les QR codes ; sur l'autre téléphone, touchez « Lire un QR code ». Ce voyage s'y ajoute ; s'il y était déjà, il est remplacé, avec ses saisies. Ses autres voyages ne changent pas.</p>
+    <div class="move"><button type="button" id="qr-montrer">Afficher les QR codes</button><button type="button" id="qr-lire">Lire un QR code</button></div>
+    <button type="button" class="tint" id="voyage-export">Exporter « ${esc(V.titre)} » (fichier JSON)</button>
+    <button type="button" class="tint" id="voyage-supprimer" style="color:var(--red-text)">Supprimer « ${esc(V.titre)} » de ce téléphone</button>` : ''}
   </div>`;
 
 function rendre() {
@@ -611,7 +637,7 @@ function renderAurores(hourly, now = new Date()) {
   $('#aurores-jours').innerHTML = joursMeteo(now).map((d, i) => `<div>${court(d)}<b>${p(i)} %</b>${marqueAurore(p(i), nuit(hourly, isoJour(d)))}</div>`).join('');
   $('#aurores-titre').textContent = (enSejour(now) ? 'Aurores pendant le séjour' : 'Aurores cette semaine') + " : chance d'en voir par nuit dégagée";
 }
-const METEO_KEY = 'carnet-cache:ciel';   // last forecast, shown offline; not copied by the QR code
+const METEO_KEY = cache(V ? idVoyage(V) : '') + 'ciel';   // last forecast, shown offline; not copied by the QR code
 async function meteoLieu() {
   const m = V.meteo, tz = encodeURIComponent(V.fuseau || 'auto');
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+m.lat}&longitude=${+m.lon}&daily=temperature_2m_max,temperature_2m_min${m.aurores ? '&hourly=cloud_cover' : ''}&timezone=${tz}&forecast_days=16`);
@@ -666,7 +692,7 @@ function heroPlay(on) {
 if (pauseBtn) { pauseBtn.addEventListener('click', () => heroPlay(!heroTimer)); heroPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
 // ---- Zoomable map ("carte-zoom" block): drawn wide, scaled with CSS zoom, reopens on the last framing ----
-const ZOOMS = [0.2, 0.35, 0.6, 1], CADRAGE_KEY = 'carnet-cache:carte', wrap = $('#carte-wrap');
+const ZOOMS = [0.2, 0.35, 0.6, 1], CADRAGE_KEY = cache(V ? idVoyage(V) : '') + 'carte', wrap = $('#carte-wrap');
 let zi = 1;
 function zoomer(i) {
   zi = Math.min(ZOOMS.length - 1, Math.max(0, i));
@@ -871,9 +897,10 @@ async function recevoir(pieces) {
   const o = JSON.parse(new TextDecoder().decode(await pipe(b64.from(pieces.join('')), new DecompressionStream('deflate-raw'))));
   const v = lireVoyage(JSON.stringify(o.voyage));
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
-  Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k));
-  Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(P + k, val));
-  store.set(VOYAGE_KEY, JSON.stringify(v));
+  const id = idVoyage(v);
+  supprimerVoyage(id);
+  Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
+  store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
 }
 const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
 let camera = null;
@@ -918,7 +945,7 @@ async function lireQR() {
     if (lot) $('#scan-etat').textContent = `${n} code${n > 1 ? 's' : ''} sur ${recus.length} reçu${n > 1 ? 's' : ''}. Continuez de viser l'écran.`;
     if (lot && n === recus.length) {
       sheet.close();
-      if (!confirm('Remplacer le voyage et toutes les saisies de ce téléphone par ceux de l\'autre téléphone ?')) return;
+      if (!confirm('Ajouter le voyage reçu à ce téléphone ? S\'il y est déjà, il est remplacé, avec ses notes et cases cochées.')) return;
       try { await recevoir(recus); location.reload(); }
       catch { alert('Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
       return;
@@ -927,17 +954,22 @@ async function lireQR() {
   }
 }
 $('#qr-lire')?.addEventListener('click', lireQR);
+// A ticket code from the trip file ("qr": its text), drawn large to show at a gate or a desk.
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-qr]');
+  if (!a) return;
+  e.preventDefault();
+  const m = qrEncode([...new TextEncoder().encode(a.dataset.qr)]);
+  ouvrir(a.textContent, m ? `<div id="qr-vue">${qrSvg(m)}</div><p>Montez la luminosité de l'écran pour le faire lire.</p>` : '<p>Ce code est trop long pour un QR code.</p>');
+});
 
 // ---- Trip file: import, export, example ----
 async function installer(texte) {
   const v = lireVoyage(texte);
-  // Entries belong to one trip: a different trip starts from a clean slate.
-  if (V && (V.id || V.titre) !== (v.id || v.titre) && Object.keys(saisies()).length) {
-    if (!confirm('Ce voyage est différent : les notes et cases cochées du voyage actuel seront effacées. Continuer ?')) return;
-    Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k));
-  }
-  store.set(VOYAGE_KEY, JSON.stringify(v));
-  localStorage.removeItem(METEO_KEY); localStorage.removeItem(CADRAGE_KEY);
+  // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
+  const id = idVoyage(v);
+  store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
+  localStorage.removeItem(cache(id) + 'ciel');
   location.hash = ''; location.reload();
 }
 $('#voyage-import input').addEventListener('change', async e => {
@@ -952,6 +984,18 @@ $('#voyage-export')?.addEventListener('click', () => {
   a.download = (V.id || 'voyage') + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+const afficher = id => { if (id) store.set(ACTIF_KEY, id); location.hash = ''; location.reload(); };
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-voyage]');
+  if (!a) return;
+  e.preventDefault();
+  if (a.dataset.voyage !== idVoyage(V)) afficher(a.dataset.voyage);
+});
+$('#voyage-supprimer')?.addEventListener('click', () => {
+  if (!confirm(`Supprimer « ${V.titre} » de ce téléphone, avec ses notes et ses cases cochées ? Exportez-le d'abord si vous voulez le garder.`)) return;
+  supprimerVoyage(idVoyage(V)); localStorage.removeItem(ACTIF_KEY);
+  afficher();
 });
 $('#voyage-exemple')?.addEventListener('click', async () => {
   try { await installer(await (await fetch('exemple.json')).text()); }

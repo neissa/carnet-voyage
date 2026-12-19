@@ -32,7 +32,7 @@ d'enregistrement sur le téléphone. Donc :
 - ne changez pas l'`id` d'une case ou d'un champ d'une version à l'autre du même voyage, sinon la saisie est perdue ;
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
-  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `ordre`, tout ce qui commence par
+  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `ordre`, tout ce qui commence par
   `qr-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
@@ -43,7 +43,7 @@ d'enregistrement sur le téléphone. Donc :
 | `debut` | oui | Premier jour du séjour (`AAAA-MM-JJ`). C'est le jour 1 du programme. |
 | `fin` | oui | Dernier jour du séjour, égal ou après `debut`. |
 | `onglets` | oui | Liste non vide d'onglets (voir plus bas). Le premier est l'accueil. |
-| `id` | conseillé | Identifiant stable du voyage, par exemple `lisbonne-2027`. Sert de nom au fichier exporté. Importer un voyage d'`id` différent efface les saisies du précédent (après confirmation). |
+| `id` | conseillé | Identifiant stable du voyage, par exemple `lisbonne-2027`. Sert de nom au fichier exporté. Le téléphone garde plusieurs voyages, reconnus par leur `id` : importer un fichier de même `id` met le voyage à jour en gardant les saisies, un `id` nouveau ajoute un voyage. Sans `id`, c'est `titre` qui sert. |
 | `depart` | non | Jour où l'on quitte la maison, s'il précède `debut` (nuit en route). Le compte à rebours vise ce jour. |
 | `sousTitre` | non | Ligne sous le titre, par exemple les dates et le lieu. |
 | `fuseau` | non | Fuseau horaire IANA de la destination (`Europe/Lisbon`). Affiche l'heure là-bas et le décalage. |
@@ -113,6 +113,7 @@ Chaque bloc a un `type` et peut avoir :
 | `app` | Avec `lien` : nom de paquet Android à ouvrir s'il est installé (`com.vsct.vsc.mobile.horaireetresa.android` pour SNCF Connect, `com.hcom.android` pour Hotels.com), sinon le lien web. |
 | `fenetre` | Avec `lien` : `"meteo"` ou `"aurores"` ouvre la prévision dans un panneau de l'appli (exige `meteo`). |
 | `alarme` | `{ "h", "m", "message" }` : touche pour régler le réveil du téléphone Android à cette heure. |
+| `qr` | Texte à afficher en QR code, en grand, quand on touche l'élément (billet, code d'accès). |
 | `champs` | Champs de saisie sous l'élément (voir ci-dessous). |
 | `id` | Pour y faire un lien. |
 
@@ -127,10 +128,20 @@ s'affiche en rouge au-dessus (« Avant le 14 janvier »). Les cases cochées res
 { "type": "trajet", "id": "vol-aller", "titre": "Vendredi 14 mai", "k": "Vol · Paris → Lisbonne",
   "de": { "heure": "07:10", "lieu": "Paris Orly" }, "duree": "2 h 40",
   "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
+  "qr": "M1DUPONT/JEAN EABC123 ORYLIS…", "wallet": "https://pay.google.com/gp/v/save/…",
   "lignes": ["Places 12A et 12B.", { "d": "Bagage cabine seulement." }],
   "liens": [{ "texte": "Ouvrir la carte d'embarquement", "lien": "https://…" }],
   "champs": [{ "id": "note-vol-aller", "label": "Note" }] }
 ```
+
+Billets, tous deux facultatifs :
+
+- `qr` : le **texte contenu** dans le code du billet (pas une image). La page le redessine en QR code, en grand, sous
+  le lien « Afficher le QR code du billet ». Ne l'utilisez que si le billet d'origine est bien un QR code : un code
+  Aztec ou PDF417 (billets SNCF, cartes d'embarquement) redessiné en QR peut être refusé par les lecteurs. Dans ce
+  cas, préférez `wallet` ou un lien vers l'appli du transporteur.
+- `wallet` : lien `https://` d'ajout ou d'ouverture du billet dans Google Wallet ou Apple Wallet, affiché « Ouvrir le
+  billet dans Wallet ».
 
 ### `texte` : une carte de texte libre
 
@@ -188,7 +199,7 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
 ### Éléments partagés
 
 - `lignes` : liste de paragraphes ; une chaîne est un paragraphe, `{ "d": "…" }` un paragraphe en gris.
-- `liens` : `[{ "texte", "lien" | "tel" | "alarme", "app", "fenetre" }]`, affichés comme des liens sous le bloc.
+- `liens` : `[{ "texte", "lien" | "tel" | "alarme" | "qr", "app", "fenetre" }]`, affichés comme des liens sous le bloc.
 - `champs` : `[{ "id", "label", "placeholder", "lignes", "brut", "haut" }]`, zones de saisie enregistrées sur le
   téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
   true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
