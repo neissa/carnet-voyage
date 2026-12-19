@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 17, date: '2026-12-19T19:54:20+01:00' };
+const APP = { version: 18, date: '2026-12-19T19:59:55+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -249,7 +249,7 @@ const BLOCS = {
       + (b.texte ? `<p class="d">${esc(b.texte)}</p>` : '') + liens(b.liens));
   },
   'carte-zoom': b => `<div class="card carte-zoom" data-centre="${esc(JSON.stringify(b.centre || [0, 0]))}">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}
-    <div class="carte-wrap" id="carte-wrap"><iframe class="carte-ski" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" style="width:${+b.largeur || 1800}px;height:${+b.hauteur || 1100}px" title="${esc(b.alt || b.k || 'Carte')}" loading="lazy" src="${esc(/^https:/.test(b.src || '') ? b.src : 'about:blank')}"></iframe></div>
+    <div class="carte-wrap" id="carte-wrap"><div class="carte-taille"><iframe class="carte-ski" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" style="width:${+b.largeur || 1800}px;height:${+b.hauteur || 1100}px" title="${esc(b.alt || b.k || 'Carte')}" loading="lazy" src="${esc(/^https:/.test(b.src || '') ? b.src : 'about:blank')}"></iframe></div></div>
     <div class="move"><button type="button" data-zoom="-1" aria-label="Dézoomer la carte">−</button><button type="button" data-zoom="1" aria-label="Zoomer sur la carte">+</button></div>
     ${b.texte ? `<p class="d">${esc(b.texte)}</p>` : ''}${liens(b.liens)}</div>`,
 };
@@ -583,12 +583,15 @@ function heroPlay(on) {
 }
 if (pauseBtn) { pauseBtn.addEventListener('click', () => heroPlay(!heroTimer)); heroPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
-// ---- Zoomable map ("carte-zoom" block): drawn wide, scaled with CSS zoom, reopens on the last framing ----
+// ---- Zoomable map ("carte-zoom" block): drawn wide, scaled with a CSS transform, reopens on the last framing ----
 const ZOOMS = [0.2, 0.35, 0.6, 1], CADRAGE_KEY = cache(V ? idVoyage(V) : '') + 'carte', wrap = $('#carte-wrap');
 let zi = 1;
 function zoomer(i) {
   zi = Math.min(ZOOMS.length - 1, Math.max(0, i));
-  $('.carte-ski').style.zoom = ZOOMS[zi];
+  // transform, not CSS zoom: under zoom, Chrome on Android tells the embedded page its frame is narrow, and the map draws tiny.
+  const f = $('.carte-ski'), z = ZOOMS[zi];
+  f.style.transform = `scale(${z})`;
+  Object.assign(f.parentNode.style, { width: parseFloat(f.style.width) * z + 'px', height: parseFloat(f.style.height) * z + 'px' });
   document.querySelectorAll('[data-zoom]').forEach(x => x.disabled = (x.dataset.zoom < 0 && zi === 0) || (x.dataset.zoom > 0 && zi === ZOOMS.length - 1));
 }
 const centrerCarte = ([x, y]) => wrap.scrollTo(x * ZOOMS[zi] - wrap.clientWidth / 2, y * ZOOMS[zi] - wrap.clientHeight / 2);
