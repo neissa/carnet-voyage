@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 23, date: '2026-12-19T20:57:57+01:00' };
+const APP = { version: 24, date: '2026-12-20T08:51:59+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -99,8 +99,7 @@ const cache = id => 'carnet-cache:' + encodeURIComponent(id) + ':';    // last f
 console.assert(!prefixe('a:b').startsWith(prefixe('a')), 'voyages : les saisies de deux voyages ne se mélangent pas');
 const cles = debut => { try { return Object.keys(localStorage).filter(k => k.startsWith(debut)); } catch { return []; } };
 try {
-  // Earlier versions kept a single trip ("carnet-voyage", entries under "carnet:"), and before that one hard-coded
-  // trip under "laponie27:": move both to the per-trip keys.
+  // Earlier versions kept a single trip ("carnet-voyage", entries under "carnet:"): move it to the per-trip keys.
   const ancien = store.get('carnet-voyage');
   if (ancien !== null) {
     const id = idVoyage(lireVoyage(ancien));
@@ -108,11 +107,6 @@ try {
     store.set(VOYAGE + id, ancien); store.set(ACTIF_KEY, id);
     ['carnet-voyage', 'carnet-cache:ciel', 'carnet-cache:carte'].forEach(k => localStorage.removeItem(k));
   }
-  cles('laponie27').forEach(k => {
-    const n = prefixe('laponie-2027') + k.slice(10);
-    if (k.startsWith('laponie27:') && k !== 'laponie27:perso' && store.get(n) === null) store.set(n, localStorage.getItem(k));
-    localStorage.removeItem(k);
-  });
 } catch {}
 function voyages() {
   const l = [];
