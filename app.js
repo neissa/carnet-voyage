@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 24, date: '2026-12-20T08:51:59+01:00' };
+const APP = { version: 25, date: '2026-12-20T11:16:47+01:00' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -78,13 +78,46 @@ function majVoyage(base, m) {
   return v;
 }
 // A whole trip, or a partial update of one: either way, the whole checked trip.
+// What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
+// Not applied to trips already on the phone, so an older file never disappears.
+const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'ordre']);
+const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
+function problemes(v) {
+  const ids = [], liens = [], pb = [];
+  (function voir(o) {
+    if (Array.isArray(o)) return o.forEach(voir);
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.id === 'string') ids.push(o.id);
+    if (typeof o.lien === 'string' && o.lien.length > 1 && o.lien[0] === '#') liens.push(o.lien.slice(1));
+    Object.values(o).forEach(voir);
+  })(v.onglets);
+  const blocs = v.onglets.flatMap(o => o.blocs).filter(b => b && typeof b === 'object');
+  const n = (Date.parse(v.fin) - Date.parse(v.debut)) / 864e5 + 1, progs = blocs.filter(b => b.type === 'programme');
+  if (progs.length > 1) pb.push('il y a plusieurs blocs "programme", il en faut un seul');
+  progs.forEach(p => { const j = Array.isArray(p.jours) ? p.jours.length : 0; if (j !== n) pb.push(`le programme a ${j} jour(s), il en faut ${n} (un par date de "debut" à "fin")`); });
+  const liste = (t, l) => l.length && pb.push(t + [...new Set(l)].slice(0, 5).join(', ') + (new Set(l).size > 5 ? '…' : ''));
+  liste('"id" en double : ', ids.filter((x, i) => ids.indexOf(x) !== i));
+  liste('"id" au mauvais format ou réservés par la page : ', ids.filter(x => !/^[a-z][a-z0-9-]*$/.test(x) || ID_PAGE.has(x) || ID_DEBUT.test(x)));
+  liste('liens vers un "id" qui n\'existe pas : #', liens.filter(x => !ids.includes(x) && !ID_PAGE.has(x)));
+  const heure = s => typeof s === 'string' && /[+-]\d\d:\d\d$/.test(s) ? Date.parse(s) : NaN;
+  liste('étapes de frise sans décalage horaire (+01:00) ou dont la fin précède le début : ',
+    blocs.flatMap(b => Array.isArray(b.etapes) ? b.etapes : []).filter(e => !(heure(e?.fin) > heure(e?.debut))).map(e => `« ${e?.titre ?? '?'} »`));
+  return pb;
+}
+const controler = v => { const pb = problemes(v); if (pb.length) throw new Error(pb.join(' ; ') + '. Voir FORMAT.md.'); return v; };
+{
+  const t = (blocs, fin = '2027-01-02') => problemes({ debut: '2027-01-01', fin, onglets: [{ id: 'a', blocs }] }).length;
+  console.assert(t([{ type: 'programme', jours: [{}, {}] }, { id: 'c', lien: '#a' }, { etapes: [{ debut: '2027-01-01T08:00+01:00', fin: '2027-01-01T09:00+01:00' }] }]) === 0
+    && t([{ type: 'programme', jours: [{}] }]) === 1 && t([{ id: 'a' }]) === 1 && t([{ id: 'qr-x' }]) === 1 && t([{ id: 'Meteo' }]) === 1 && t([{ lien: '#nulle-part' }]) === 1
+    && t([{ etapes: [{ debut: '2027-01-01T08:00', fin: '2027-01-01T09:00' }] }]) === 1 && t([{ etapes: [{ debut: '2027-01-01T09:00+01:00', fin: '2027-01-01T08:00+01:00' }] }]) === 1, 'voyage : contrôle à l\'import');
+}
 function lireFichier(texte) {
   if (texte.length > TAILLE_MAX) throw new Error('Fichier trop gros pour un voyage.');
   const o = JSON.parse(texte);
-  if (!o || typeof o.miseAJour !== 'string') return lireVoyage(texte);
+  if (!o || typeof o.miseAJour !== 'string') return controler(lireVoyage(texte));
   const brut = store.get(VOYAGE + o.miseAJour);
   if (!brut && !o.racine?.titre) throw new Error(`cette mise à jour concerne le voyage « ${o.miseAJour} », qui n'est pas sur ce téléphone. Importez d'abord le voyage entier.`);
-  return lireVoyage(JSON.stringify(majVoyage(brut ? JSON.parse(brut) : { id: o.miseAJour, onglets: [] }, o)));
+  return controler(lireVoyage(JSON.stringify(majVoyage(brut ? JSON.parse(brut) : { id: o.miseAJour, onglets: [] }, o))));
 }
 console.assert((v => v.titre === 'N' && v.id === 'x' && v.onglets.length === 2 && v.onglets[0].blocs.map(b => b.id).join() === 'n,b' && v.onglets[0].blocs[1].k === 2 && v.sousTitre === undefined)(
   majVoyage({ id: 'x', titre: 'T', sousTitre: 's', onglets: [{ id: 'a', blocs: [{ id: 'b', k: 1 }, { id: 'c' }] }] },

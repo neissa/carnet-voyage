@@ -32,8 +32,8 @@ d'enregistrement sur le téléphone. Donc :
 - ne changez pas l'`id` d'une case ou d'un champ d'une version à l'autre du même voyage, sinon la saisie est perdue ;
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
-  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `ordre`, tout ce qui commence par
-  `qr-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
+  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `mes-liens`, `lien-gerer`, `maj`, `maj-etat`, `ordre`, tout ce qui commence par
+  `qr-`, `b-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
 
@@ -282,6 +282,9 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 - [ ] Les faits (horaires, adresses, numéros) viennent des documents du voyage ou d'une source vérifiée, citée dans
   `source` ; ce qui est incertain est signalé dans le texte (« à confirmer »).
 - [ ] Test final : importer le fichier dans la page, parcourir chaque onglet, et vérifier qu'aucune erreur n'apparaît.
+
+À l'import, la page contrôle elle-même le programme, les `id`, les liens `#id` et les heures de frise : elle refuse le
+fichier et nomme ce qui ne va pas. Les autres points de cette liste restent à vérifier à la main.
 
 ## Prompt prêt à copier
 
