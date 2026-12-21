@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 31, date: '2026-12-21T18:30:00+01:00' };
+const APP = { version: 32, date: '2026-12-21T19:12:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -324,16 +324,19 @@ function frise(etapes) {
 }
 console.assert(/height:72px/.test(frise([{ type: 'train', debut: '2027-02-12T17:08+01:00', fin: '2027-02-12T19:08+01:00', titre: 'x' }])), 'frise : 2 h devraient faire 72 px');
 
-// Home screen: photos, countdown, today's activity, weather, then the first tab's own blocks.
-function accueil() {
+// Header of every page: the trip's photos and title.
+function entete() {
   const photos = (V.photos || []).filter(p => imageSure(p.src));
-  const m = V.meteo;
   return `<header class="hero${photos.length ? '' : ' sans-photo'}">
     ${photos.map((p, i) => `<img${i ? '' : ' class="on"'} src="${esc(imageSure(p.src))}" alt="${esc(p.alt || '')}">`).join('')}
     <div class="hero-t"><h1>${esc(V.titre)}</h1>${V.sousTitre ? `<p class="sub">${esc(V.sousTitre)}</p>` : ''}</div>
     ${photos.length > 1 ? '<button type="button" id="hero-pause" aria-label="Mettre les photos en pause">❚❚</button>' : ''}
-  </header>
-  <div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p>${(({ n, noms }) => n ? `<p class="d">${n} voyageur${n > 1 ? 's' : ''}${noms.length ? ' : ' + esc(noms.join(', ')) : ''}</p>` : '')(voyageurs())}</div>
+  </header>`;
+}
+// Home screen: countdown, today's activity, weather, then the first tab's own blocks.
+function accueil() {
+  const m = V.meteo;
+  return `<div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p>${(({ n, noms }) => n ? `<p class="d">${n} voyageur${n > 1 ? 's' : ''}${noms.length ? ' : ' + esc(noms.join(', ')) : ''}</p>` : '')(voyageurs())}</div>
   <div class="card" id="aujourdhui" hidden></div>
   ${m ? `<div class="card" id="meteo">
     <p class="k" id="meteo-titre"></p><div class="week" id="meteo-jours"></div>
@@ -395,7 +398,7 @@ function rendre() {
   const info = V.onglets.find(o => o !== V.onglets[0] && o.id === 'info'), bas = V.onglets.filter(o => o !== info);
   const plein = bas.length > 5, barre = plein ? bas.slice(0, 4) : bas, reste = plein ? bas.slice(4) : [];
   const avant = o => o.avantDepartSeulement ? ' data-avant-seulement' : '';
-  app.innerHTML = `<div class="boutons-haut">${info ? `<a class="bouton-haut gauche" href="#info" aria-label="${esc(info.titre)}">${svg(info.icone)}</a>` : ''}<a class="bouton-haut droite" href="#parametres" aria-label="Paramètres">${svg('reglages')}</a></div>`
+  app.innerHTML = `<div class="boutons-haut">${info ? `<a class="bouton-haut gauche" href="#info" aria-label="${esc(info.titre)}">${svg(info.icone)}</a>` : ''}<a class="bouton-haut droite" href="#parametres" aria-label="Paramètres">${svg('reglages')}</a></div>` + entete()
     + V.onglets.map((o, i) => `<section class="panel" id="${esc(o.id)}">
     ${i === 0 ? accueil() : `<h1>${esc(o.titre)}</h1>`}${o.sous ? `<p class="sub">${esc(o.sous)}</p>` : ''}
     ${o.blocs.map(bloc).join('')}${i === 0 ? liensPerso() : ''}</section>`).join('')

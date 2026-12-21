@@ -16,8 +16,13 @@ Exemple complet et court : [`exemple.json`](exemple.json). Partir de lui est le 
   autre lien est remplacé par `#`.
 - Images : une adresse `https://…`, un chemin relatif au site (`photos/mon-voyage/plage.jpg`, seulement des
   lettres, chiffres, `_`, `.`, `/` et `-`), ou l'image elle-même dans le fichier (`data:image/jpeg;base64,…`, aussi
-  `png` et `webp`). Les autres sont ignorées. Une image intégrée doit rester petite (environ 500 px de large, 20 Ko) ;
-  elle n'est pas transmise par QR codes : l'autre téléphone garde ses propres photos.
+  `png` et `webp`). Les autres sont ignorées. Une image intégrée n'est pas transmise par QR codes : l'autre téléphone
+  garde ses propres photos.
+- Format conseillé pour les `photos` de l'en-tête : **JPEG en paysage 3:2, 600 × 400 px, qualité 70 environ, 25 Ko
+  au plus** (WebP, un peu plus léger, convient aussi ; PNG seulement pour un dessin ou un logo). L'en-tête fait 280 px
+  de haut sur toute la largeur de l'écran et recadre la photo pour la remplir : gardez le sujet au centre, il est rogné
+  en haut et en bas sur un grand écran, sur les côtés sur un petit téléphone. Neuf photos de ce format font environ
+  200 Ko, ce qui reste sous la limite d'un million de caractères du fichier.
 - Champs facultatifs : les omettre plutôt que de les laisser vides.
 - Restez compact : le fichier est copié d'un téléphone à l'autre par QR codes, environ un code par 300 octets de
   JSON compressé (un voyage de 30 Ko donne une trentaine de codes).
@@ -50,7 +55,7 @@ d'enregistrement sur le téléphone. Donc :
 | `depart` | non | Jour où l'on quitte la maison, s'il précède `debut` (nuit en route). Le compte à rebours vise ce jour. |
 | `sousTitre` | non | Ligne sous le titre, par exemple les dates et le lieu. |
 | `fuseau` | non | Fuseau horaire IANA de la destination (`Europe/Lisbon`). Affiche l'heure là-bas et le décalage. |
-| `photos` | non | `[{ "src", "alt" }]` : photos de l'en-tête, qui défilent s'il y en a plusieurs. `alt` décrit la photo. Sans photo, l'en-tête est un simple titre. |
+| `photos` | non | `[{ "src", "alt" }]` : photos de l'en-tête de chaque page, qui défilent s'il y en a plusieurs (format conseillé dans « Règles générales »). `alt` décrit la photo. Sans photo, l'en-tête est un simple titre. |
 | `statut` | non | Phrases de l'accueil, voir ci-dessous. |
 | `meteo` | non | Météo de la destination, voir ci-dessous. Sans lui, pas de carte météo. |
 | `source` | non | Phrase en bas de page sur l'origine des informations (« D'après la confirmation du … »). |
@@ -91,8 +96,9 @@ avec son `icone`, en haut à gauche de chaque page.
 | `sous` | non | Paragraphe d'introduction sous le titre. |
 | `avantDepartSeulement` | non | `true` : l'onglet disparaît une fois parti (la valise, par exemple). |
 
-Le **premier onglet** est l'accueil : il affiche automatiquement les photos, le compte à rebours, l'activité du jour
-pendant le séjour, la météo, puis ses propres blocs, puis les liens de l'utilisateur. La page ajoute elle-même
+Chaque page commence par l'en-tête du voyage : les `photos` qui défilent, le `titre` et le `sousTitre`. Le **premier
+onglet** est l'accueil : sous l'en-tête, il affiche automatiquement le compte à rebours, l'activité du jour pendant le
+séjour, la météo, puis ses propres blocs, puis les liens de l'utilisateur. La page ajoute elle-même
 une page « Paramètres » (voyages du téléphone, import, export, QR codes, version de l'appli), ouverte par un bouton en
 haut à droite de chaque page : ne la décrivez pas.
 
