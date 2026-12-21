@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 30, date: '2026-12-21T18:00:00+01:00' };
+const APP = { version: 31, date: '2026-12-21T18:30:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -82,7 +82,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus']);
+const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -331,7 +331,6 @@ function accueil() {
   return `<header class="hero${photos.length ? '' : ' sans-photo'}">
     ${photos.map((p, i) => `<img${i ? '' : ' class="on"'} src="${esc(imageSure(p.src))}" alt="${esc(p.alt || '')}">`).join('')}
     <div class="hero-t"><h1>${esc(V.titre)}</h1>${V.sousTitre ? `<p class="sub">${esc(V.sousTitre)}</p>` : ''}</div>
-    <a class="hero-reglages" href="#parametres" aria-label="Paramètres">${svg('reglages')}</a>
     ${photos.length > 1 ? '<button type="button" id="hero-pause" aria-label="Mettre les photos en pause">❚❚</button>' : ''}
   </header>
   <div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p>${(({ n, noms }) => n ? `<p class="d">${n} voyageur${n > 1 ? 's' : ''}${noms.length ? ' : ' + esc(noms.join(', ')) : ''}</p>` : '')(voyageurs())}</div>
@@ -390,20 +389,22 @@ function rendre() {
     return;
   }
   document.title = V.titre;
-  // Five tabs at most in the bar; past that, the first four and "Plus", which lists the others. Settings: the gear on the home screen, also in "Plus".
+  // The "info" tab (contacts, useful numbers) opens from the top left of every page, the settings from the top right: neither is in the bar.
+  // Five tabs at most in the bar; past that, the first four and "Plus", a small menu just above it with the others.
   // shortcut: counts the tabs hidden after departure (avantDepartSeulement) too; count only the visible ones if a trip needs it.
-  const plein = V.onglets.length > 5, barre = plein ? V.onglets.slice(0, 4) : V.onglets, reste = plein ? V.onglets.slice(4) : [];
+  const info = V.onglets.find(o => o !== V.onglets[0] && o.id === 'info'), bas = V.onglets.filter(o => o !== info);
+  const plein = bas.length > 5, barre = plein ? bas.slice(0, 4) : bas, reste = plein ? bas.slice(4) : [];
   const avant = o => o.avantDepartSeulement ? ' data-avant-seulement' : '';
-  app.innerHTML = V.onglets.map((o, i) => `<section class="panel" id="${esc(o.id)}">
+  app.innerHTML = `<div class="boutons-haut">${info ? `<a class="bouton-haut gauche" href="#info" aria-label="${esc(info.titre)}">${svg(info.icone)}</a>` : ''}<a class="bouton-haut droite" href="#parametres" aria-label="Paramètres">${svg('reglages')}</a></div>`
+    + V.onglets.map((o, i) => `<section class="panel" id="${esc(o.id)}">
     ${i === 0 ? accueil() : `<h1>${esc(o.titre)}</h1>`}${o.sous ? `<p class="sub">${esc(o.sous)}</p>` : ''}
     ${o.blocs.map(bloc).join('')}${i === 0 ? liensPerso() : ''}</section>`).join('')
-    + (plein ? `<section class="panel" id="plus"><h1>Plus</h1><ul class="list liste-icones">${reste.map(o => `<li class="tap"${avant(o)}><a href="#${esc(o.id)}">${svg(o.icone)}${esc(o.titre)}</a></li>`).join('')}
-      <li class="tap"><a href="#parametres">${svg('reglages')}Paramètres</a></li></ul></section>` : '')
     + `<section class="panel" id="parametres"><h1>Paramètres</h1>${parametres()}</section>`
     + (V.source ? `<p class="foot" style="margin-top:20px">${esc(V.source)} Les cases cochées et les notes restent sur ce téléphone.</p>` : '');
-  // data-aussi: the other panels during which this tab is the current one.
-  nav.innerHTML = barre.map((o, i) => `<a class="tab" href="#${esc(o.id)}"${avant(o)}${i || plein ? '' : ' data-aussi="parametres"'}>${svg(o.icone)}${esc(o.titre)}</a>`).join('')
-    + (plein ? `<a class="tab" href="#plus" data-aussi="${['parametres', ...reste.map(o => o.id)].map(esc).join(' ')}">${svg('plus')}Plus</a>` : '');
+  // data-aussi: the panels during which "Plus" is the current tab.
+  nav.innerHTML = barre.map(o => `<a class="tab" href="#${esc(o.id)}"${avant(o)}>${svg(o.icone)}${esc(o.titre)}</a>`).join('')
+    + (plein ? `<button type="button" class="tab" popovertarget="plus-menu" data-aussi="${reste.map(o => esc(o.id)).join(' ')}">${svg('plus')}Plus</button>
+      <div class="plus-menu" id="plus-menu" popover><ul class="list liste-icones">${reste.map(o => `<li class="tap"${avant(o)}><a href="#${esc(o.id)}">${svg(o.icone)}${esc(o.titre)}</a></li>`).join('')}</ul></div>` : '');
   nav.hidden = false;
 }
 rendre();
@@ -680,7 +681,7 @@ function show(hash) {
   });
   // A hidden box has no size: the map is framed once its tab is visible.
   if (wrap && panel.contains(wrap)) { const s = cadrageInitial(); zoomer(s.zi); centrerCarte(s.c); }
-  document.querySelectorAll('.tab').forEach(t => {
+  document.querySelectorAll('.tab, .bouton-haut').forEach(t => {
     if (t.getAttribute('href') === '#' + panel.id || (t.dataset.aussi || '').split(' ').includes(panel.id)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   if (target && target !== panel) target.scrollIntoView(); else scrollTo(0, 0);
@@ -688,7 +689,7 @@ function show(hash) {
 addEventListener('hashchange', () => show(location.hash));
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
-  if (a && a.getAttribute('href').length > 1) show(a.getAttribute('href'));
+  if (a && a.getAttribute('href').length > 1) { show(a.getAttribute('href')); a.closest('[popover]')?.hidePopover(); }
 });
 
 // ---- Weather and aurora pages open in a sheet inside the app ----
@@ -990,7 +991,7 @@ document.addEventListener('click', e => {
 // A short confirmation shown after the page reloads (an import reloads it): kept for the next load, then shown once.
 const annoncer = m => { try { sessionStorage.setItem('toast', m); } catch {} };
 // The first trip on this phone also says where the trips, import and sharing are.
-const charge = (v, premier) => annoncer(`« ${v.titre} » est chargé.` + (premier ? ' Vos voyages, l\'import et le partage : bouton rond en haut à droite de l\'accueil.' : ''));
+const charge = (v, premier) => annoncer(`« ${v.titre} » est chargé.` + (premier ? ' Vos voyages, l\'import et le partage : bouton rond en haut à droite de l\'écran.' : ''));
 function toast(m) {
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m });
   t.setAttribute('role', 'status');

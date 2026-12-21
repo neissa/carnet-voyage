@@ -86,10 +86,15 @@ h3 { margin: 2px 0 0; font-size: 1.0625rem; line-height: 1.3; font-weight: 600; 
 .hero .sub { margin: 2px 0 0; color: #fff; }
 #hero-pause { position: absolute; right: 12px; bottom: 12px; z-index: 1; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; font-size: .875rem; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #hero-pause { display: none; } }
-.hero-reglages { position: absolute; top: 12px; right: 12px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.5); color: #fff; }
-.hero.sans-photo .hero-reglages { top: 0; right: 0; background: var(--fill-2); color: var(--accent-text); }
-.hero.sans-photo .hero-t { padding-right: 56px; }
-.hero-reglages svg, .liste-icones svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Info (top left) and settings (top right), floating on every page of a trip; the page starts below them */
+.bouton-haut { position: fixed; top: max(12px, env(safe-area-inset-top)); z-index: 10; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--bar-border); border-radius: 50%; background: var(--bar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); color: var(--label); }
+.bouton-haut.gauche { left: max(12px, calc(50% - 20rem + 12px)); }
+.bouton-haut.droite { right: max(12px, calc(50% - 20rem + 12px)); }
+.bouton-haut[aria-current] { color: var(--accent-text); }
+main:has(.boutons-haut) { padding-top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
+main:has(.boutons-haut) .hero:not(.sans-photo) { margin-top: -68px; }
+:root:has(.boutons-haut) { scroll-padding-top: calc(max(12px, env(safe-area-inset-top)) + 44px); }
+.bouton-haut svg, .liste-icones svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .liste-icones .tap > a { display: flex; align-items: center; gap: 12px; }
 
 /* Seven-day strips */
@@ -196,6 +201,10 @@ textarea:focus { outline: 2px solid var(--accent); }
 .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current] { background: var(--fill-2); font-weight: 600; }
 .tab[hidden] { display: none; }
+button.tab { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+/* "Plus": a small menu just above its tab, at the bar's right edge */
+.plus-menu { inset: auto; right: max(12px, calc(50% - 13rem)); bottom: calc(env(safe-area-inset-bottom) + 72px); min-width: 12rem; margin: 0; padding: 0; border: 1px solid var(--bar-border); border-radius: 22px; background: var(--bg-cell); color: var(--label); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.plus-menu .list { margin: 0; }
 
 /* Trip timeline: height proportional to time (one hour = --h) */
 .tl { --h: 36px; position: relative; margin-bottom: 12px; padding: 8px; border-radius: 22px; background: var(--bg-cell) repeating-linear-gradient(to bottom, transparent 0 calc(var(--h) - 1px), var(--separator) calc(var(--h) - 1px) var(--h)); background-origin: content-box; background-clip: padding-box; }
