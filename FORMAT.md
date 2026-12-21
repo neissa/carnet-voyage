@@ -261,9 +261,9 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 
 1. **Accueil** (`maison`) : `cases` pliable « Avant le départ », une `cases` pliable « Valise » en `groupes`, puis une
    `liste` de raccourcis (`#contacts`).
-2. **Programme** (`calendrier`) : le bloc `programme`.
-3. **Trajet** (`train`) : une `frise` par journée de voyage, un `trajet` par train, vol ou bus avec ses détails,
+2. **Trajet** (`train`) : une `frise` par journée de voyage, un `trajet` par train, vol ou bus avec ses détails,
    les nuits en route dans une `liste`, et une `alarme` pour chaque réveil matinal.
+3. **Programme** (`calendrier`) : le bloc `programme`.
 4. **Séjour** (`lit`) : une `liste` par hébergement, dans l'ordre des nuits, avec ses dates dans le titre
    (adresse avec lien Maps, téléphone, horaires). **Chaque hébergement** se termine par ses zones de saisie :
    un élément par chambre avec un champ « Numéro et étage », puis un élément « Note » avec un champ libre

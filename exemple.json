@@ -23,15 +23,6 @@
       ]
     },
     {
-      "id": "programme", "titre": "Programme", "icone": "calendrier",
-      "sous": "Les journées libres peuvent échanger leur place avec les boutons ↑ et ↓.",
-      "blocs": [ { "type": "programme", "jours": [
-        { "id": "arrivee", "fixe": true, "titre": "Arrivée et Alfama", "lignes": ["Vol le matin, puis promenade dans l'Alfama et coucher de soleil au belvédère."] },
-        { "id": "belem", "titre": "Belém", "lignes": ["Tour de Belém, monastère, pastéis.", { "d": "Tram 15 depuis la place du Commerce." }] },
-        { "id": "retour", "fixe": true, "titre": "Retour", "lignes": ["Matinée libre, vol en fin d'après-midi."] }
-      ] } ]
-    },
-    {
       "id": "trajet", "titre": "Trajet", "icone": "train",
       "blocs": [
         { "type": "frise", "titre": "Aller · vendredi 14 mai", "etapes": [
@@ -45,6 +36,15 @@
           "liens": [ { "texte": "Rappel dans l'agenda : réveil à 4 h 15", "alarme": { "jour": "2027-05-14", "h": 4, "m": 15, "message": "Réveil : taxi à 5 h" } } ],
           "champs": [ { "id": "ex-note-vol", "label": "Note" } ] }
       ]
+    },
+    {
+      "id": "programme", "titre": "Programme", "icone": "calendrier",
+      "sous": "Les journées libres peuvent échanger leur place avec les boutons ↑ et ↓.",
+      "blocs": [ { "type": "programme", "jours": [
+        { "id": "arrivee", "fixe": true, "titre": "Arrivée et Alfama", "lignes": ["Vol le matin, puis promenade dans l'Alfama et coucher de soleil au belvédère."] },
+        { "id": "belem", "titre": "Belém", "lignes": ["Tour de Belém, monastère, pastéis.", { "d": "Tram 15 depuis la place du Commerce." }] },
+        { "id": "retour", "fixe": true, "titre": "Retour", "lignes": ["Matinée libre, vol en fin d'après-midi."] }
+      ] } ]
     },
     {
       "id": "sejour", "titre": "Séjour", "icone": "lit",
