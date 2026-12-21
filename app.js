@@ -6,7 +6,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 25, date: '2026-12-20T11:16:47+01:00' };
+const APP = { version: 26, date: '2026-12-21T15:55:33+01:00' };
+const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
@@ -80,7 +81,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'ordre']);
+const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -366,7 +367,9 @@ const partage = () => `${V ? `<h2 id="mes-liens">Mes liens</h2>
   <h2>Appli</h2>
   <div class="card"><p style="margin-top:0">Version ${APP.version} du ${esc(dateVersion(APP.date))}</p>
     <p class="d" id="maj-etat" aria-live="polite"></p>
-    <button type="button" class="tint" id="maj">Chercher une mise à jour</button></div>`;
+    <button type="button" class="tint" id="maj">Chercher une mise à jour</button>
+    <div class="move"><button type="button" id="appli-partager">Partager l'appli</button><button type="button" data-qr="${esc(URL_APPLI)}">QR code de l'appli</button></div>
+    <p class="d">Pour l'installer sur un autre téléphone. Le lien ne contient aucun voyage : chacun importe ensuite son fichier.</p></div>`;
 
 function rendre() {
   const app = document.getElementById('app'), nav = document.getElementById('tabbar');
@@ -695,16 +698,30 @@ const QR_ECC = { M: [0, [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,2
                        [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49]],
                  L: [1, [-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
                        [-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25]] };
-function qrEncode(bytes) {
+const QR_ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+// Data bits before padding: alphanumeric mode (5.5 bits a character) when every character allows it, else byte mode.
+function qrBits(bytes, ver) {
+  const bits = [], put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  const c = bytes.map(b => QR_ALNUM.indexOf(String.fromCharCode(b)));
+  if (bytes.length && c.every(x => x >= 0)) {
+    put(2, 4); put(bytes.length, ver <= 9 ? 9 : ver <= 26 ? 11 : 13);
+    for (let i = 0; i + 1 < c.length; i += 2) put(c[i] * 45 + c[i + 1], 11);
+    if (c.length % 2) put(c[c.length - 1], 6);
+  } else { put(4, 4); put(bytes.length, ver <= 9 ? 8 : 16); bytes.forEach(b => put(b, 8)); }
+  return bits;
+}
+// The worked example of the standard: "HELLO WORLD" in alphanumeric mode.
+console.assert(qrBits([...new TextEncoder().encode('HELLO WORLD')], 1).join('') === '0010' + '000001011' + '01100001011' + '01111000110' + '10001011100' + '10110111000' + '10011010100' + '001101'
+  && qrBits([104, 105], 1).join('') === '0100' + '00000010' + '01101000' + '01101001', 'QR : modes alphanumérique et octets');
+function qrEncode(bytes, niveaux = ['M', 'L']) {
   const rawModules = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
   const dataCw = (v, e) => Math.floor(rawModules(v) / 8) - QR_ECC[e][1][v] * QR_ECC[e][2][v];
   let ver, ecl;
-  find: for (const e of ['M', 'L']) for (let v = 1; v <= 40; v++)
-    if (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 <= dataCw(v, e) * 8) { ver = v; ecl = e; break find; }
+  find: for (const e of niveaux) for (let v = 1; v <= 40; v++)
+    if (qrBits(bytes, v).length <= dataCw(v, e) * 8) { ver = v; ecl = e; break find; }
   if (!ver) return null;
-  // Data bits: mode 0100, length, bytes, terminator, then pad bytes.
-  const bits = [], put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
-  put(4, 4); put(bytes.length, ver <= 9 ? 8 : 16); bytes.forEach(b => put(b, 8));
+  // Data bits, terminator, then pad bytes.
+  const bits = qrBits(bytes, ver), put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
   const cap = dataCw(ver, ecl) * 8;
   put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
   for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
@@ -806,9 +823,23 @@ console.assert((m => m.length === 21 && m[0][0] && !m[1][1] && m[2][2] && m[0][2
 // Payload: {voyage, saisies} as JSON, compressed, in base64, cut into pieces. Each code reads
 // "CARNET:<lot>:<i>/<n>:<piece>"; the screen cycles through them and the other phone keeps every piece it sees,
 // in any order, until it has them all.
-const QR_PREFIX = 'CARNET:', MORCEAU = 400;   // characters per code: ~80 modules, readable from one screen to another
-const b64 = { to: u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); },
-              from: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
+// Fewest codes for the same size of code: base45 text (RFC 9285) fits the QR alphanumeric mode, and level L is enough
+// from one screen to another. 834 characters a code: version 16, 81 modules. Both phones need this version of the app.
+const QR_PREFIX = 'CV2:', MORCEAU = 834;
+const b45 = {
+  to: u8 => { let s = ''; for (let i = 0; i < u8.length; i += 2) { const d = i + 1 < u8.length, x = d ? u8[i] * 256 + u8[i + 1] : u8[i]; s += QR_ALNUM[x % 45] + QR_ALNUM[Math.floor(x / 45) % 45] + (d ? QR_ALNUM[Math.floor(x / 2025)] : ''); } return s; },
+  from: s => {
+    const o = [];
+    for (let i = 0; i < s.length; i += 3) {
+      const c = [...s.slice(i, i + 3)].map(ch => QR_ALNUM.indexOf(ch)), x = c[0] + c[1] * 45 + (c[2] || 0) * 2025;
+      if (c.length < 2 || c.includes(-1) || x > (c.length === 3 ? 65535 : 255)) throw new Error('contenu inattendu');
+      c.length === 3 ? o.push(x >> 8, x & 255) : o.push(x);
+    }
+    return new Uint8Array(o);
+  },
+};
+console.assert(b45.to(new Uint8Array([65, 66])) === 'BB8' && b45.to(new TextEncoder().encode('Hello!!')) === '%69 VD92EX0' && String(b45.from(b45.to(new Uint8Array([0, 255, 7])))) === '0,255,7'
+  && (() => { try { b45.from(':::'); return false; } catch { return true; } })(), 'QR : base45');
 // "max" stops a small payload that inflates into something huge.
 async function pipe(u8, stream, max = Infinity) {
   const r = new Blob([u8]).stream().pipeThrough(stream).getReader(), parts = [];
@@ -825,14 +856,14 @@ function saisies() {
   return all;
 }
 async function morceaux(charge) {
-  const z = b64.to(await pipe(new TextEncoder().encode(JSON.stringify(charge)), new CompressionStream('deflate-raw')));
-  const lot = Math.random().toString(36).slice(2, 6), n = Math.ceil(z.length / MORCEAU);
+  const z = b45.to(await pipe(new TextEncoder().encode(JSON.stringify(charge)), new CompressionStream('deflate-raw')));
+  const lot = Math.random().toString(36).slice(2, 6).toUpperCase(), n = Math.ceil(z.length / MORCEAU);
   return Array.from({ length: n }, (_, i) => `${QR_PREFIX}${lot}:${i + 1}/${n}:${z.slice(i * MORCEAU, (i + 1) * MORCEAU)}`);
 }
-const lireMorceau = t => { const m = /^CARNET:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t); return m && +m[3] <= 500 && +m[2] >= 1 && +m[2] <= +m[3] ? { lot: m[1], i: +m[2], n: +m[3], data: m[4] } : null; };
-console.assert((m => m.lot === 'ab1' && m.i === 2 && m.n === 3 && m.data === 'xy:z')(lireMorceau('CARNET:ab1:2/3:xy:z')) && lireMorceau('autre') === null && lireMorceau('CARNET:a:1/99999999:x') === null, 'QR : lecture d\'un morceau');
+const lireMorceau = t => { const m = /^CV2:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t); return m && +m[3] <= 500 && +m[2] >= 1 && +m[2] <= +m[3] ? { lot: m[1], i: +m[2], n: +m[3], data: m[4] } : null; };
+console.assert((m => m.lot === 'AB1' && m.i === 2 && m.n === 3 && m.data === 'XY:Z')(lireMorceau('CV2:AB1:2/3:XY:Z')) && lireMorceau('autre') === null && lireMorceau('CV2:A:1/99999999:X') === null, 'QR : lecture d\'un morceau');
 async function recevoir(pieces) {
-  const o = JSON.parse(new TextDecoder().decode(await pipe(b64.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
+  const o = JSON.parse(new TextDecoder().decode(await pipe(b45.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
   const v = lireFichier(JSON.stringify(o.voyage));
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
@@ -859,18 +890,22 @@ $('#qr-montrer')?.addEventListener('click', () => {
   });
 });
 async function montrerQR(charge) {
-  const codes = await morceaux(charge), svgs = codes.map(c => qrEncode([...new TextEncoder().encode(c)])).map(m => m && qrSvg(m));
+  const codes = await morceaux(charge), svgs = codes.map(c => qrEncode([...new TextEncoder().encode(c)], ['L'])).map(m => m && qrSvg(m));
   if (svgs.some(s => !s)) { ouvrir('QR codes', '<p>Impossible de fabriquer les QR codes.</p>'); return; }
   ouvrir('Transmettre le voyage', `<div id="qr-vue"></div><p id="qr-num" style="text-align:center;font-weight:600"></p>
     <div class="move" style="margin:0 16px"><button type="button" data-pas="-1">‹ Précédent</button><button type="button" data-pas="0">Pause</button><button type="button" data-pas="1">Suivant ›</button></div>
-    <p>Sur l'autre téléphone, ouvrez l'appli (même vide), touchez « Lire un QR code » et visez cet écran. Les ${codes.length} codes défilent tout seuls ; il les récupère dans n'importe quel ordre. Il vous demande confirmation avant d'enregistrer.</p>`);
-  let i = 0, auto = codes.length > 1;
+    ${codes.length > 1 ? '<div class="move" style="margin:10px 16px 0"><button type="button" data-lent>Défilement lent</button></div>' : ''}
+    <p>Sur l'autre téléphone, ouvrez l'appli (même vide), touchez « Lire un QR code » et visez cet écran. Les ${codes.length} codes défilent tout seuls ; il les récupère dans n'importe quel ordre. Il affiche les numéros reçus : s'il en manque, revenez dessus avec « Précédent » et « Suivant », ou passez en défilement lent. Il vous demande confirmation avant d'enregistrer.</p>`);
+  let i = 0, auto = codes.length > 1, lent = false, timer;
   const voir = () => { $('#qr-vue').innerHTML = svgs[i]; $('#qr-num').textContent = `Code ${i + 1} sur ${codes.length}`; };
   voir();
-  const timer = setInterval(() => { if (auto && sheet.open) { i = (i + 1) % codes.length; voir(); } }, 1000);
+  const lancer = () => { clearInterval(timer); timer = setInterval(() => { if (auto && sheet.open) { i = (i + 1) % codes.length; voir(); } }, lent ? 3000 : 1000); };
+  lancer();
   sheet.addEventListener('close', () => clearInterval(timer), { once: true });
   // .onclick, not addEventListener: the sheet's body outlives each opening, and listeners would pile up.
   $('#sheet-corps').onclick = e => {
+    const l = e.target.closest('[data-lent]');
+    if (l) { lent = !lent; l.textContent = lent ? 'Défilement normal' : 'Défilement lent'; lancer(); return; }
     const b = e.target.closest('[data-pas]');
     if (!b) return;
     const d = +b.dataset.pas;
@@ -883,7 +918,7 @@ async function lireQR() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
     ouvrir('Lire un QR code', '<p>Ce navigateur ne sait pas lire les QR codes. Ouvrez l\'appli dans Chrome sur Android.</p>'); return;
   }
-  ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez les QR codes affichés sur l\'autre téléphone.</p>');
+  ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez les QR codes affichés sur l\'autre téléphone.</p><p id="scan-codes" class="codes" aria-hidden="true"></p>');
   try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
   catch { $('#scan-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
   const video = sheet.querySelector('video.scan'), detector = new BarcodeDetector({ formats: ['qr_code'] }), stream = camera;
@@ -897,7 +932,11 @@ async function lireQR() {
       recus[m.i - 1] = m.data;
     }
     const n = recus.filter(Boolean).length;
-    if (lot) $('#scan-etat').textContent = `${n} code${n > 1 ? 's' : ''} sur ${recus.length} reçu${n > 1 ? 's' : ''}. Continuez de viser l'écran.`;
+    if (lot) {
+      const manque = Array.from(recus, (r, k) => r ? 0 : k + 1).filter(Boolean);
+      $('#scan-etat').textContent = `${n} code${n > 1 ? 's' : ''} sur ${recus.length} reçu${n > 1 ? 's' : ''}.` + (manque.length && manque.length <= 8 ? ` Il manque : ${manque.join(', ')}.` : ' Continuez de viser l\'écran.');
+      $('#scan-codes').innerHTML = Array.from(recus, (r, k) => `<span${r ? ' class="ok"' : ''}>${k + 1}</span>`).join('');
+    }
     if (lot && n === recus.length) {
       sheet.close();
       if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
@@ -1041,6 +1080,13 @@ async function chercherMaj(dire) {
     else if (dire) etat.textContent = 'Vous avez la dernière version.';
   } catch { if (dire) etat.textContent = 'Vérification impossible : pas de réseau.'; }
 }
+// The phone's own share sheet when it has one, else the clipboard, else the address to copy by hand.
+$('#appli-partager')?.addEventListener('click', async () => {
+  try {
+    if (navigator.share) return await navigator.share({ title: 'Carnet de voyage', text: 'Carnet de voyage, une appli à installer sur le téléphone :', url: URL_APPLI });
+    await navigator.clipboard.writeText(URL_APPLI); toast('Lien de l\'appli copié.');
+  } catch (e) { if (e?.name !== 'AbortError') ouvrir('Partager l\'appli', `<p>Copiez cette adresse :</p><p style="word-break:break-all">${esc(URL_APPLI)}</p>`); }
+});
 $('#maj')?.addEventListener('click', async e => {
   const b = e.currentTarget, etat = $('#maj-etat');
   if (!b.dataset.pret) return chercherMaj(true);

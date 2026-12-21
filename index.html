@@ -212,6 +212,11 @@ textarea:focus { outline: 2px solid var(--accent); }
 .direct .play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; padding-left: 4px; background: rgb(0 0 0 / .6); color: #fff; font-size: 28px; }
 .webcam { display: block; width: calc(100% + 32px); aspect-ratio: 16 / 9; object-fit: cover; margin: 8px -16px 0; border: 0; background: var(--fill-2); }
 .carte-zoom [data-zoom]:disabled { opacity: .35; cursor: default; }
+/* QR transfer: one pill per code, filled and ticked once received */
+.codes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 16px 0; }
+.codes span { min-width: 2.4em; padding: 4px 6px; border: 1px solid var(--separator); border-radius: 8px; color: var(--label-2); font: 600 .8125rem/1.2 var(--font); text-align: center; }
+.codes .ok { border-color: transparent; background: var(--label); color: var(--bg-grouped); }
+.codes .ok::after { content: " ✓"; }
 /* Brief confirmation above the tab bar */
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); z-index: 20; width: max-content; max-width: min(calc(100% - 32px), 24rem); padding: 12px 16px; transform: translateX(-50%); border-radius: 14px; background: var(--label); color: var(--bg-grouped); font-weight: 600; text-align: center; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
 .carte-taille { overflow: hidden; }
