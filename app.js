@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 26, date: '2026-12-21T15:55:33+01:00' };
+const APP = { version: 27, date: '2026-12-21T17:00:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
@@ -354,8 +354,6 @@ const partage = () => `${V ? `<h2 id="mes-liens">Mes liens</h2>
   <div class="card">
     <p class="d" style="margin-top:0">Chaque voyage (dates, trajets, hébergement, programme, contacts) vient d'un fichier JSON. Vous pouvez en garder plusieurs sur ce téléphone, chacun avec ses notes et ses cases cochées. Importer un voyage déjà présent le met à jour sans toucher à vos saisies.</p>
     <label class="tint" id="voyage-import" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Importer un voyage (fichier JSON)<input type="file" accept="application/json,.json" hidden></label>
-    <textarea id="voyage-url" rows="1" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://… adresse d'un fichier de voyage" aria-label="Adresse web du fichier du voyage"></textarea>
-    <button type="button" class="tint" id="voyage-url-ok">Importer depuis cette adresse</button>
     ${V ? '' : '<button type="button" class="tint" id="qr-lire">Recevoir un voyage par QR code</button><button type="button" class="tint" id="voyage-exemple">Essayer avec un exemple</button>'}
     <p class="d" id="voyage-etat" aria-live="polite"></p>
     ${V ? `<p class="d">Pour donner « ${esc(V.titre)} » à quelqu'un, avec vos notes, cases cochées, horaires, chambres et Wi-Fi : affichez les QR codes ; sur l'autre téléphone, touchez « Lire un QR code ». Ce voyage s'y ajoute ; s'il y était déjà, il est remplacé, avec ses saisies. Ses autres voyages ne changent pas.</p>
@@ -981,25 +979,6 @@ $('#voyage-import input').addEventListener('change', async e => {
   if (f.size > 4 * TAILLE_MAX) { $('#voyage-etat').textContent = 'Fichier refusé : trop gros pour un voyage.'; return; }
   try { await installer(await f.text()); }
   catch (err) { $('#voyage-etat').textContent = 'Fichier refusé : ' + (err instanceof SyntaxError ? 'ce n\'est pas du JSON valide.' : err.message); }
-});
-// From a web address: https only, no cookies sent, same checks as a file. The site must allow other pages to read it (CORS).
-$('#voyage-url-ok').addEventListener('click', async () => {
-  const etat = $('#voyage-etat'), u = $('#voyage-url').value.trim();
-  if (!/^https:\/\//i.test(u) || !URL.canParse(u)) { etat.textContent = 'Adresse refusée : elle doit commencer par https://'; return; }
-  etat.textContent = 'Téléchargement…';
-  try {
-    const r = await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
-    if (!r.ok) throw new Error('le site répond ' + r.status + '.');
-    // shortcut: trusts Content-Length, a server that hides it can send a large body before lireVoyage refuses it; stream with a cap if that matters
-    if (+r.headers.get('content-length') > 4 * TAILLE_MAX) throw new Error('trop gros pour un voyage.');
-    await installer(await r.text());
-  } catch (err) {
-    etat.textContent = 'Import impossible : ' + (err instanceof SyntaxError ? 'cette adresse ne donne pas un fichier JSON.'
-      : !(err instanceof TypeError) ? err.message
-      // Google refuses downloads asked by another site's page (checked: 403 on cross-site requests).
-      : /(^|\.)google(usercontent)?\.com$/i.test(new URL(u).hostname) ? 'Google Drive refuse les téléchargements demandés par une autre appli. Téléchargez le fichier depuis Drive, puis importez-le avec le bouton du dessus.'
-      : 'le site ne répond pas, ou il n\'autorise pas la lecture depuis une autre page.');
-  }
 });
 $('#lien-gerer')?.addEventListener('click', () => {
   const voir = () => {
