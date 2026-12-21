@@ -34,7 +34,7 @@ d'enregistrement sur le téléphone. Donc :
 - ne changez pas l'`id` d'une case ou d'un champ d'une version à l'autre du même voyage, sinon la saisie est perdue ;
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
-  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `mes-liens`, `lien-gerer`, `maj`, `maj-etat`, `appli-partager`, `ordre`, `parametres`, tout ce qui commence par
+  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `mes-liens`, `lien-gerer`, `maj`, `maj-etat`, `appli-partager`, `ordre`, `parametres`, `plus`, tout ce qui commence par
   `qr-`, `b-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
@@ -77,7 +77,8 @@ Prévisions Open-Meteo (sans clé), mises en cache pour l'usage hors ligne.
 
 ## Onglets
 
-Au plus six onglets tiennent dans la barre du bas sur un téléphone ; quatre ou cinq est l'idéal.
+La barre du bas montre au plus cinq onglets. Au-delà, elle montre les quatre premiers et un onglet « Plus » qui
+donne accès aux autres : mettez les onglets les plus utiles en premier. Quatre ou cinq est l'idéal.
 
 | Champ | Obligatoire | Description |
 | --- | --- | --- |
@@ -89,8 +90,9 @@ Au plus six onglets tiennent dans la barre du bas sur un téléphone ; quatre ou
 | `avantDepartSeulement` | non | `true` : l'onglet disparaît une fois parti (la valise, par exemple). |
 
 Le **premier onglet** est l'accueil : il affiche automatiquement les photos, le compte à rebours, l'activité du jour
-pendant le séjour, la météo, puis ses propres blocs, puis les liens de l'utilisateur. La page ajoute elle-même un
-dernier onglet « Paramètres » (voyages du téléphone, import, export, QR codes, version de l'appli) : ne le décrivez pas.
+pendant le séjour, la météo, puis ses propres blocs, puis les liens de l'utilisateur. La page ajoute elle-même
+une page « Paramètres » (voyages du téléphone, import, export, QR codes, version de l'appli), ouverte par un bouton en
+haut de l'accueil : ne la décrivez pas.
 
 ## Blocs
 

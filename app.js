@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 29, date: '2026-12-21T16:43:07+01:00' };
+const APP = { version: 30, date: '2026-12-21T18:00:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -82,7 +82,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres']);
+const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -183,6 +183,7 @@ const ICONES = {
   carte: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   plage: '<circle cx="17" cy="6" r="2.5"/><path d="M3 20h18M5 20c2-3 5-4 8-4s5 1 6 4M9 16l3-9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  plus: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
   reglages: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${Object.hasOwn(ICONES, n) ? ICONES[n] : ICONES.info}</svg>`;
@@ -330,6 +331,7 @@ function accueil() {
   return `<header class="hero${photos.length ? '' : ' sans-photo'}">
     ${photos.map((p, i) => `<img${i ? '' : ' class="on"'} src="${esc(imageSure(p.src))}" alt="${esc(p.alt || '')}">`).join('')}
     <div class="hero-t"><h1>${esc(V.titre)}</h1>${V.sousTitre ? `<p class="sub">${esc(V.sousTitre)}</p>` : ''}</div>
+    <a class="hero-reglages" href="#parametres" aria-label="Paramètres">${svg('reglages')}</a>
     ${photos.length > 1 ? '<button type="button" id="hero-pause" aria-label="Mettre les photos en pause">❚❚</button>' : ''}
   </header>
   <div class="card"><p class="count" id="count"></p><p id="status"></p><p class="d" id="clock"></p>${(({ n, noms }) => n ? `<p class="d">${n} voyageur${n > 1 ? 's' : ''}${noms.length ? ' : ' + esc(noms.join(', ')) : ''}</p>` : '')(voyageurs())}</div>
@@ -352,6 +354,9 @@ const jourFr = iso => { const [y, m, d] = iso.split('-').map(Number); return new
 const liensPerso = () => `<h2 id="mes-liens">Mes liens</h2>
   <div class="card">${liens(mesLiens())}<button type="button" class="tint" id="lien-gerer">Ajouter ou retirer un lien</button>
     <p class="d">Un album Google Photos, un document partagé, une liste… Le lien reste sur ce téléphone et part avec vos saisies quand vous partagez le voyage.</p></div>`;
+// Not opened from the home screen yet: how to install it, which is also what keeps it working without network.
+const installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const COMMENT_INSTALLER = `<p class="d">Android (Chrome) : menu ⋮, puis « Installer l'appli » ou « Ajouter à l'écran d'accueil ». iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ».</p>`;
 const parametres = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
   <ul class="list">${voyages().map(v => `<li class="tap voyage"><a href="#" data-voyage="${esc(idVoyage(v))}"${v === V || idVoyage(v) === idVoyage(V) ? ' aria-current="true"' : ''}>${kk(`Du ${jourFr(v.debut)} au ${jourFr(v.fin)}` + (idVoyage(v) === idVoyage(V) ? ' · affiché' : ''))}${esc(v.titre)}</a><button type="button" data-supprimer="${esc(idVoyage(v))}" aria-label="Supprimer ${esc(v.titre)}">Supprimer</button></li>`).join('')}</ul>` : ''}
   <h2>${V ? 'Ajouter ou partager' : 'Ajouter un voyage'}</h2>
@@ -368,6 +373,7 @@ const parametres = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
   </div>
   <h2>Appli</h2>
   <div class="card"><p style="margin-top:0">Version ${APP.version} du ${esc(dateVersion(APP.date))}</p>
+    ${installee ? '' : COMMENT_INSTALLER}
     <p class="d" id="maj-etat" aria-live="polite"></p>
     <button type="button" class="tint" id="maj">Chercher une mise à jour</button>
     <div class="move"><button type="button" id="appli-partager">Partager l'appli</button><button type="button" data-qr="${esc(URL_APPLI)}">QR code de l'appli</button></div>
@@ -377,18 +383,27 @@ function rendre() {
   const app = document.getElementById('app'), nav = document.getElementById('tabbar');
   if (!V) {
     document.title = 'Carnet de voyage';
-    app.innerHTML = `<section class="panel" id="resume"><h1>Carnet de voyage</h1><p class="sub">Aucun voyage sur ce téléphone pour l'instant. Importez le fichier de votre voyage, ou essayez avec un exemple.</p>${parametres()}</section>`;
+    app.innerHTML = `<section class="panel" id="resume"><h1>Carnet de voyage</h1><p class="sub">Aucun voyage sur ce téléphone pour l'instant. Le voyage vient de la personne qui l'organise : elle vous envoie son fichier (par message ou par mail), ou vous le transmet par QR code depuis son téléphone. Pour voir à quoi ça ressemble, essayez l'exemple.</p>
+      ${installee ? '' : `<h2>D'abord, installer l'appli</h2><div class="card"><p style="margin-top:0">Ajoutez-la à l'écran d'accueil avant d'importer le voyage : elle s'ouvre alors comme une appli et marche sans réseau. Sur iPhone, un voyage importé dans Safari ne se retrouve pas dans l'appli installée.</p>${COMMENT_INSTALLER}</div>`}
+      ${parametres()}</section>`;
     nav.hidden = true;
     return;
   }
   document.title = V.titre;
+  // Five tabs at most in the bar; past that, the first four and "Plus", which lists the others. Settings: the gear on the home screen, also in "Plus".
+  // shortcut: counts the tabs hidden after departure (avantDepartSeulement) too; count only the visible ones if a trip needs it.
+  const plein = V.onglets.length > 5, barre = plein ? V.onglets.slice(0, 4) : V.onglets, reste = plein ? V.onglets.slice(4) : [];
+  const avant = o => o.avantDepartSeulement ? ' data-avant-seulement' : '';
   app.innerHTML = V.onglets.map((o, i) => `<section class="panel" id="${esc(o.id)}">
     ${i === 0 ? accueil() : `<h1>${esc(o.titre)}</h1>`}${o.sous ? `<p class="sub">${esc(o.sous)}</p>` : ''}
     ${o.blocs.map(bloc).join('')}${i === 0 ? liensPerso() : ''}</section>`).join('')
+    + (plein ? `<section class="panel" id="plus"><h1>Plus</h1><ul class="list liste-icones">${reste.map(o => `<li class="tap"${avant(o)}><a href="#${esc(o.id)}">${svg(o.icone)}${esc(o.titre)}</a></li>`).join('')}
+      <li class="tap"><a href="#parametres">${svg('reglages')}Paramètres</a></li></ul></section>` : '')
     + `<section class="panel" id="parametres"><h1>Paramètres</h1>${parametres()}</section>`
     + (V.source ? `<p class="foot" style="margin-top:20px">${esc(V.source)} Les cases cochées et les notes restent sur ce téléphone.</p>` : '');
-  nav.innerHTML = V.onglets.map(o => `<a class="tab" href="#${esc(o.id)}"${o.avantDepartSeulement ? ' data-avant-seulement' : ''}>${svg(o.icone)}${esc(o.titre)}</a>`).join('')
-    + `<a class="tab" href="#parametres">${svg('reglages')}Paramètres</a>`;
+  // data-aussi: the other panels during which this tab is the current one.
+  nav.innerHTML = barre.map((o, i) => `<a class="tab" href="#${esc(o.id)}"${avant(o)}${i || plein ? '' : ' data-aussi="parametres"'}>${svg(o.icone)}${esc(o.titre)}</a>`).join('')
+    + (plein ? `<a class="tab" href="#plus" data-aussi="${['parametres', ...reste.map(o => o.id)].map(esc).join(' ')}">${svg('plus')}Plus</a>` : '');
   nav.hidden = false;
 }
 rendre();
@@ -666,7 +681,7 @@ function show(hash) {
   // A hidden box has no size: the map is framed once its tab is visible.
   if (wrap && panel.contains(wrap)) { const s = cadrageInitial(); zoomer(s.zi); centrerCarte(s.c); }
   document.querySelectorAll('.tab').forEach(t => {
-    if (t.getAttribute('href') === '#' + panel.id) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    if (t.getAttribute('href') === '#' + panel.id || (t.dataset.aussi || '').split(' ').includes(panel.id)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   if (target && target !== panel) target.scrollIntoView(); else scrollTo(0, 0);
 }
@@ -871,7 +886,7 @@ const lireMorceau = t => { const m = /^CV2:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t); r
 console.assert((m => m.lot === 'AB1' && m.i === 2 && m.n === 3 && m.data === 'XY:Z')(lireMorceau('CV2:AB1:2/3:XY:Z')) && lireMorceau('autre') === null && lireMorceau('CV2:A:1/99999999:X') === null, 'QR : lecture d\'un morceau');
 async function recevoir(pieces) {
   const o = JSON.parse(new TextDecoder().decode(await pipe(b45.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
-  const v = lireFichier(JSON.stringify(o.voyage));
+  const v = lireFichier(JSON.stringify(o.voyage)), premier = !cles(VOYAGE).length;
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
   // Photos come without their images (see sansImages): keep the ones already on this phone.
@@ -881,7 +896,7 @@ async function recevoir(pieces) {
   if (typeof o.voyage.miseAJour !== 'string') supprimerVoyage(id);
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
-  annoncer(`« ${v.titre} » est chargé.`);
+  charge(v, premier);
 }
 const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
 let camera = null;
@@ -974,19 +989,21 @@ document.addEventListener('click', e => {
 // ---- Trip file: import, export, example ----
 // A short confirmation shown after the page reloads (an import reloads it): kept for the next load, then shown once.
 const annoncer = m => { try { sessionStorage.setItem('toast', m); } catch {} };
+// The first trip on this phone also says where the trips, import and sharing are.
+const charge = (v, premier) => annoncer(`« ${v.titre} » est chargé.` + (premier ? ' Vos voyages, l\'import et le partage : bouton rond en haut à droite de l\'accueil.' : ''));
 function toast(m) {
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: m });
   t.setAttribute('role', 'status');
   document.body.append(t);
-  setTimeout(() => t.remove(), 4000);
+  setTimeout(() => t.remove(), Math.max(4000, m.length * 60));
 }
 async function installer(texte) {
-  const v = lireFichier(texte);
+  const v = lireFichier(texte), premier = !cles(VOYAGE).length;
   // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
   const id = idVoyage(v);
   store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
   localStorage.removeItem(cache(id) + 'ciel');
-  annoncer(`« ${v.titre} » est chargé.`);
+  charge(v, premier);
   location.hash = ''; location.reload();
 }
 $('#voyage-import input').addEventListener('change', async e => {
