@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 28, date: '2026-12-21T17:30:00+01:00' };
+const APP = { version: 29, date: '2026-12-21T16:43:07+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -118,6 +118,8 @@ function lireFichier(texte) {
   const o = JSON.parse(texte);
   if (!o || typeof o.miseAJour !== 'string') return controler(lireVoyage(texte));
   const brut = store.get(VOYAGE + o.miseAJour);
+  // Entries only (nothing of the trip changes): the trip already here is kept as it is, without a new check.
+  if (brut && !o.racine && !['remplacer', 'supprimer', 'ajouter'].some(k => o[k]?.length)) return lireVoyage(brut);
   if (!brut && !o.racine?.titre) throw new Error(`cette mise à jour concerne le voyage « ${o.miseAJour} », qui n'est pas sur ce téléphone. Importez d'abord le voyage entier.`);
   return controler(lireVoyage(JSON.stringify(majVoyage(brut ? JSON.parse(brut) : { id: o.miseAJour, onglets: [] }, o))));
 }
@@ -889,10 +891,14 @@ $('#qr-montrer')?.addEventListener('click', () => {
     <ul class="list checks">${V.onglets.map((o, i) => `<li><label class="check"><input type="checkbox" data-onglet="${i}" checked><span>${esc(o.titre || o.id)}</span></label></li>`).join('')}
     <li><label class="check"><input type="checkbox" data-saisies checked><span>Mes notes, cases cochées et horaires</span></label></li></ul>
     <p>Tout coché : le voyage entier remplace celui de l'autre téléphone, avec ses saisies. Sinon, seuls les onglets cochés y sont ajoutés ou remplacés, et le reste de son voyage ne change pas.</p>
-    <button type="button" class="tint" id="qr-go">Afficher les QR codes</button>`);
+    <button type="button" class="tint" id="qr-go">Afficher les QR codes</button>
+    <div class="move"><button type="button" id="qr-saisies">N'envoyer que mes saisies</button></div>
+    <p class="d">Mes saisies seules : notes, cases cochées, horaires et liens, sans rien du voyage. L'autre téléphone doit déjà avoir ce voyage ; il garde ses propres saisies, sauf celles que vous avez aussi remplies.</p>`);
+  $('#qr-saisies').addEventListener('click', () => montrerQR({ voyage: { miseAJour: idVoyage(V) }, saisies: saisies() }));
   $('#qr-go').addEventListener('click', () => {
     const tabs = [...sheet.querySelectorAll('[data-onglet]')].filter(c => c.checked).map(c => V.onglets[+c.dataset.onglet]), avec = sheet.querySelector('[data-saisies]').checked;
     if (!tabs.length && !avec) return;
+    if (!tabs.length) return montrerQR({ voyage: { miseAJour: idVoyage(V) }, saisies: saisies() });
     const { onglets, id, ...racine } = V;
     montrerQR(tabs.length === V.onglets.length && avec ? { voyage: V, saisies: saisies() } : { voyage: { miseAJour: idVoyage(V), racine, remplacer: tabs }, saisies: avec ? saisies() : {} });
   });
@@ -949,7 +955,7 @@ async function lireQR() {
       sheet.close();
       if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
       try { await recevoir(recus); location.reload(); }
-      catch { alert('Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
+      catch (err) { alert(/^cette mise à jour/.test(err?.message) ? 'Impossible : ' + err.message : 'Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
       return;
     }
     await new Promise(r => setTimeout(r, 200));
