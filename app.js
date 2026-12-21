@@ -6,14 +6,15 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 27, date: '2026-12-21T17:00:00+01:00' };
+const APP = { version: 28, date: '2026-12-21T17:30:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site or web images.
+// The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
 const lienSur = u => /^(https?:|tel:|mailto:|#)/i.test(String(u ?? '')) ? String(u) : '#';
-const imageSure = u => /^https:\/\//i.test(String(u ?? '')) || /^[\w][\w./-]*$/.test(String(u ?? '')) ? String(u) : '';
+const imageSure = u => /^https:\/\//i.test(String(u ?? '')) || /^[\w][\w./-]*$/.test(String(u ?? '')) || /^data:image\/(jpeg|png|webp);base64,[\w+/]+=*$/.test(String(u ?? '')) ? String(u) : '';
 console.assert(esc('<a "x">') === '&lt;a &quot;x&quot;&gt;' && lienSur('javascript:alert(1)') === '#' && lienSur('tel:+33') === 'tel:+33'
-  && imageSure('photos/a.jpg') === 'photos/a.jpg' && imageSure('javascript:x') === '', 'liens : filtrage');
+  && imageSure('photos/a.jpg') === 'photos/a.jpg' && imageSure('javascript:x') === '' && imageSure('data:image/jpeg;base64,/9j/4A==') !== ''
+  && imageSure('data:image/svg+xml;base64,PHN2Zz4=') === '' && imageSure('data:text/html;base64,PGI+') === '', 'liens : filtrage');
 
 // A trip file with a defect can stop this script while it starts. Whatever fails, offer to remove that trip,
 // so a bad file never locks the app. "pret" is set on the last line.
@@ -81,7 +82,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre']);
+const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -180,6 +181,7 @@ const ICONES = {
   carte: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   plage: '<circle cx="17" cy="6" r="2.5"/><path d="M3 20h18M5 20c2-3 5-4 8-4s5 1 6 4M9 16l3-9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  reglages: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${Object.hasOwn(ICONES, n) ? ICONES[n] : ICONES.info}</svg>`;
 const id = o => o && o.id ? ` id="${esc(o.id)}"` : '';
@@ -343,12 +345,12 @@ function accueil() {
 // Links the traveller adds on this phone (a photo album, a shared document...), kept with the trip's entries under "b-liens".
 const mesLiens = () => { try { const l = JSON.parse(store.get(P + 'b-liens')); return Array.isArray(l) ? l.filter(x => x && typeof x.texte === 'string' && /^https:\/\//i.test(x.lien)).slice(0, 30) : []; } catch { return []; } };
 const dateVersion = d => isNaN(Date.parse(d)) ? '?' : new Date(d).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
-// The trips on this phone, then import, export and the QR code copy; on the home tab (and alone when there is no trip).
+// The user's own links on the home tab; the trips on this phone, import, export, QR codes and the app on the settings tab (alone when there is no trip).
 const jourFr = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
-const partage = () => `${V ? `<h2 id="mes-liens">Mes liens</h2>
+const liensPerso = () => `<h2 id="mes-liens">Mes liens</h2>
   <div class="card">${liens(mesLiens())}<button type="button" class="tint" id="lien-gerer">Ajouter ou retirer un lien</button>
-    <p class="d">Un album Google Photos, un document partagé, une liste… Le lien reste sur ce téléphone et part avec vos saisies quand vous partagez le voyage.</p></div>
-  <h2 id="mes-voyages">Mes voyages</h2>
+    <p class="d">Un album Google Photos, un document partagé, une liste… Le lien reste sur ce téléphone et part avec vos saisies quand vous partagez le voyage.</p></div>`;
+const parametres = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
   <ul class="list">${voyages().map(v => `<li class="tap voyage"><a href="#" data-voyage="${esc(idVoyage(v))}"${v === V || idVoyage(v) === idVoyage(V) ? ' aria-current="true"' : ''}>${kk(`Du ${jourFr(v.debut)} au ${jourFr(v.fin)}` + (idVoyage(v) === idVoyage(V) ? ' · affiché' : ''))}${esc(v.titre)}</a><button type="button" data-supprimer="${esc(idVoyage(v))}" aria-label="Supprimer ${esc(v.titre)}">Supprimer</button></li>`).join('')}</ul>` : ''}
   <h2>${V ? 'Ajouter ou partager' : 'Ajouter un voyage'}</h2>
   <div class="card">
@@ -373,16 +375,18 @@ function rendre() {
   const app = document.getElementById('app'), nav = document.getElementById('tabbar');
   if (!V) {
     document.title = 'Carnet de voyage';
-    app.innerHTML = `<section class="panel" id="resume"><h1>Carnet de voyage</h1><p class="sub">Aucun voyage sur ce téléphone pour l'instant. Importez le fichier de votre voyage, ou essayez avec un exemple.</p>${partage()}</section>`;
+    app.innerHTML = `<section class="panel" id="resume"><h1>Carnet de voyage</h1><p class="sub">Aucun voyage sur ce téléphone pour l'instant. Importez le fichier de votre voyage, ou essayez avec un exemple.</p>${parametres()}</section>`;
     nav.hidden = true;
     return;
   }
   document.title = V.titre;
   app.innerHTML = V.onglets.map((o, i) => `<section class="panel" id="${esc(o.id)}">
     ${i === 0 ? accueil() : `<h1>${esc(o.titre)}</h1>`}${o.sous ? `<p class="sub">${esc(o.sous)}</p>` : ''}
-    ${o.blocs.map(bloc).join('')}${i === 0 ? partage() : ''}</section>`).join('')
+    ${o.blocs.map(bloc).join('')}${i === 0 ? liensPerso() : ''}</section>`).join('')
+    + `<section class="panel" id="parametres"><h1>Paramètres</h1>${parametres()}</section>`
     + (V.source ? `<p class="foot" style="margin-top:20px">${esc(V.source)} Les cases cochées et les notes restent sur ce téléphone.</p>` : '');
-  nav.innerHTML = V.onglets.map(o => `<a class="tab" href="#${esc(o.id)}"${o.avantDepartSeulement ? ' data-avant-seulement' : ''}>${svg(o.icone)}${esc(o.titre)}</a>`).join('');
+  nav.innerHTML = V.onglets.map(o => `<a class="tab" href="#${esc(o.id)}"${o.avantDepartSeulement ? ' data-avant-seulement' : ''}>${svg(o.icone)}${esc(o.titre)}</a>`).join('')
+    + `<a class="tab" href="#parametres">${svg('reglages')}Paramètres</a>`;
   nav.hidden = false;
 }
 rendre();
@@ -853,8 +857,11 @@ function saisies() {
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); if (k.startsWith(P) && v) all[k.slice(P.length)] = v; }
   return all;
 }
+// Images inside the file (data:) would need hundreds of codes: they are left out, and the other phone keeps its own photos.
+const sansImages = (k, x) => typeof x === 'string' && x.startsWith('data:') ? undefined : x;
+console.assert(JSON.stringify({ photos: [{ src: 'data:image/jpeg;base64,AA', alt: 'a' }], t: 'x' }, sansImages) === '{"photos":[{"alt":"a"}],"t":"x"}', 'QR : images intégrées retirées');
 async function morceaux(charge) {
-  const z = b45.to(await pipe(new TextEncoder().encode(JSON.stringify(charge)), new CompressionStream('deflate-raw')));
+  const z = b45.to(await pipe(new TextEncoder().encode(JSON.stringify(charge, sansImages)), new CompressionStream('deflate-raw')));
   const lot = Math.random().toString(36).slice(2, 6).toUpperCase(), n = Math.ceil(z.length / MORCEAU);
   return Array.from({ length: n }, (_, i) => `${QR_PREFIX}${lot}:${i + 1}/${n}:${z.slice(i * MORCEAU, (i + 1) * MORCEAU)}`);
 }
@@ -865,6 +872,9 @@ async function recevoir(pieces) {
   const v = lireFichier(JSON.stringify(o.voyage));
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
+  // Photos come without their images (see sansImages): keep the ones already on this phone.
+  const avant = JSON.parse(store.get(VOYAGE + id) || 'null');
+  if (Array.isArray(avant?.photos) && Array.isArray(v.photos) && v.photos.every(p => !p?.src)) v.photos = avant.photos;
   // A whole trip replaces the one here with its entries; a partial one only adds to it.
   if (typeof o.voyage.miseAJour !== 'string') supprimerVoyage(id);
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));

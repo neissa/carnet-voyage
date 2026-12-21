@@ -14,8 +14,10 @@ Exemple complet et court : [`exemple.json`](exemple.json). Partir de lui est le 
 - Dates : `AAAA-MM-JJ`. Heures dans les frises : ISO 8601 **avec le décalage horaire**, par exemple `2027-05-14T07:10+02:00`.
 - Liens acceptés : `https://…`, `http://…`, `tel:…`, `mailto:…` et `#id` (lien vers un élément de la page). Tout
   autre lien est remplacé par `#`.
-- Images : une adresse `https://…`, ou un chemin relatif au site (`photos/mon-voyage/plage.jpg`), seulement des
-  lettres, chiffres, `_`, `.`, `/` et `-`. Les autres sont ignorées.
+- Images : une adresse `https://…`, un chemin relatif au site (`photos/mon-voyage/plage.jpg`, seulement des
+  lettres, chiffres, `_`, `.`, `/` et `-`), ou l'image elle-même dans le fichier (`data:image/jpeg;base64,…`, aussi
+  `png` et `webp`). Les autres sont ignorées. Une image intégrée doit rester petite (environ 500 px de large, 20 Ko) ;
+  elle n'est pas transmise par QR codes : l'autre téléphone garde ses propres photos.
 - Champs facultatifs : les omettre plutôt que de les laisser vides.
 - Restez compact : le fichier est copié d'un téléphone à l'autre par QR codes, environ un code par 300 octets de
   JSON compressé (un voyage de 30 Ko donne une trentaine de codes).
@@ -32,7 +34,7 @@ d'enregistrement sur le téléphone. Donc :
 - ne changez pas l'`id` d'une case ou d'un champ d'une version à l'autre du même voyage, sinon la saisie est perdue ;
 - **réservés par la page**, à ne pas utiliser : `app`, `tabbar`, `sheet`, `sheet-titre`, `sheet-corps`,
   `sheet-fermer`, `count`, `status`, `clock`, `aujourdhui`, `meteo`, `meteo-titre`, `meteo-jours`, `meteo-ici`,
-  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `mes-liens`, `lien-gerer`, `maj`, `maj-etat`, `appli-partager`, `ordre`, tout ce qui commence par
+  `meteo-ici-res`, `aurores-titre`, `aurores-jours`, `carte-wrap`, `hero-pause`, `instructions-ia`, `mes-voyages`, `mes-liens`, `lien-gerer`, `maj`, `maj-etat`, `appli-partager`, `ordre`, `parametres`, tout ce qui commence par
   `qr-`, `b-`, `voyage-`, `jour-`, `note-j`, `debut-`, `fin-`, `titre-`, `texte-`.
 
 ## Racine
@@ -87,7 +89,8 @@ Au plus six onglets tiennent dans la barre du bas sur un téléphone ; quatre ou
 | `avantDepartSeulement` | non | `true` : l'onglet disparaît une fois parti (la valise, par exemple). |
 
 Le **premier onglet** est l'accueil : il affiche automatiquement les photos, le compte à rebours, l'activité du jour
-pendant le séjour, la météo, puis ses propres blocs, puis les boutons d'import, d'export et de QR codes.
+pendant le séjour, la météo, puis ses propres blocs, puis les liens de l'utilisateur. La page ajoute elle-même un
+dernier onglet « Paramètres » (voyages du téléphone, import, export, QR codes, version de l'appli) : ne le décrivez pas.
 
 ## Blocs
 
