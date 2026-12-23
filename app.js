@@ -3,10 +3,21 @@
 // photos) comes from a trip file in JSON, imported once per phone and kept in localStorage.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  // false when the phone refuses to keep it (storage full or blocked). "muet": a cache or a caller that reports it itself.
+  set(k, v, muet) { try { localStorage.setItem(k, v); return true; } catch { if (!muet) memoirePleine(); return false; } },
 };
+const PLEIN = 'la mémoire de l\'appli est pleine sur ce téléphone. Supprimez un voyage dont vous n\'avez plus besoin (bouton rond en haut à droite), puis recommencez.';
+// An entry that could not be saved must never vanish silently: a red banner, until touched.
+function memoirePleine() {
+  if (document.getElementById('plein')) return;
+  const b = Object.assign(document.createElement('button'), { id: 'plein', type: 'button', textContent: 'Non enregistré : ' + PLEIN + ' Touchez ce message pour le fermer.' });
+  b.setAttribute('role', 'alert');
+  b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:98;padding:calc(env(safe-area-inset-top) + 16px) 16px 16px;border:0;background:#d70015;color:#fff;font:600 1rem/1.3 system-ui;text-align:left';
+  b.onclick = () => b.remove();
+  document.body.prepend(b);
+}
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 35, date: '2026-12-23T12:18:46+01:00' };
+const APP = { version: 36, date: '2026-12-23T16:18:58+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -82,7 +93,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
+const ID_PAGE = new Set(['plein', 'secours', 'app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -297,7 +308,7 @@ function apercu(c) {
   const lieu = typeof c?.lieu === 'string' ? c.lieu.trim().slice(0, 200) : '', g = gpsOk(c?.gps) ? c.gps : null;
   if (!lieu && !g) return '';
   const z = g ? zoomCarte(g[0], Math.min(innerWidth, 430) - 32) : 13;
-  return `<div class="card plan"><iframe title="${esc('Carte : ' + (lieu || g.join(', ')))}" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=${encodeURIComponent(lieu || g.join(','))}&z=${z}&output=embed"></iframe></div>`;
+  return `<div class="card plan"><iframe title="${esc('Carte : ' + (lieu || g.join(', ')))}" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=${encodeURIComponent(lieu || g.join(','))}&z=${z}&output=embed"></iframe><p class="hors">Carte indisponible hors connexion.</p></div>`;
 }
 function bloc(b) {
   const corps = apercu(b.carte) + (Object.hasOwn(BLOCS, b.type) ? BLOCS[b.type] : BLOCS.texte)(b), pied = b.pied ? `<p class="foot">${esc(b.pied)}</p>` : '';
@@ -667,7 +678,7 @@ function zoomer(i) {
 }
 const centrerCarte = ([x, y]) => wrap.scrollTo(x * ZOOMS[zi] - wrap.clientWidth / 2, y * ZOOMS[zi] - wrap.clientHeight / 2);
 const centreCarte = () => [Math.round((wrap.scrollLeft + wrap.clientWidth / 2) / ZOOMS[zi]), Math.round((wrap.scrollTop + wrap.clientHeight / 2) / ZOOMS[zi])];
-const retenirCadrage = () => { if (wrap.clientWidth) store.set(CADRAGE_KEY, JSON.stringify({ zi, c: centreCarte() })); };
+const retenirCadrage = () => { if (wrap.clientWidth) store.set(CADRAGE_KEY, JSON.stringify({ zi, c: centreCarte() }), true); };
 function cadrageInitial() {
   try { const s = JSON.parse(store.get(CADRAGE_KEY)); if (ZOOMS[s.zi] && s.c.length === 2) return s; } catch {}
   return { zi: 1, c: JSON.parse(wrap.closest('.carte-zoom').dataset.centre) };
@@ -908,9 +919,11 @@ async function recevoir(pieces) {
   const avant = JSON.parse(store.get(VOYAGE + id) || 'null');
   if (Array.isArray(avant?.photos) && Array.isArray(v.photos) && v.photos.every(p => !p?.src)) v.photos = avant.photos;
   // A whole trip replaces the one here with its entries; a partial one only adds to it.
-  if (typeof o.voyage.miseAJour !== 'string') supprimerVoyage(id);
+  // The trip is written first: if the phone refuses it, what was here is untouched.
+  if (!store.set(VOYAGE + id, JSON.stringify(v), true)) throw new Error(PLEIN);
+  if (typeof o.voyage.miseAJour !== 'string') [...cles(prefixe(id)), ...cles(cache(id))].forEach(k => localStorage.removeItem(k));
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
-  store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
+  store.set(ACTIF_KEY, id);
   charge(v, premier);
 }
 const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
@@ -1006,7 +1019,7 @@ async function lireQR() {
       sheet.close();
       if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
       try { await recevoir(recus); location.reload(); }
-      catch (err) { alert(/^cette mise à jour/.test(err?.message) ? 'Impossible : ' + err.message : 'Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
+      catch (err) { alert(/^(cette mise à jour|la mémoire)/.test(err?.message) ? 'Impossible : ' + err.message : 'Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
       return;
     }
     await new Promise(r => setTimeout(r, 200));
@@ -1037,7 +1050,8 @@ async function installer(texte) {
   const v = lireFichier(texte), premier = !cles(VOYAGE).length;
   // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
   const id = idVoyage(v);
-  store.set(VOYAGE + id, JSON.stringify(v)); store.set(ACTIF_KEY, id);
+  if (!store.set(VOYAGE + id, JSON.stringify(v), true)) throw new Error(PLEIN);
+  store.set(ACTIF_KEY, id);
   localStorage.removeItem(cache(id) + 'ciel');
   charge(v, premier);
   location.hash = ''; location.reload();
@@ -1174,7 +1188,7 @@ if (V) {
   refresh();
   tick();
   renderCiel(JSON.parse(store.get(METEO_KEY) || 'null'));
-  if (V.meteo) meteoLieu().then(d => { store.set(METEO_KEY, JSON.stringify(d)); renderCiel(d); }).catch(() => {});
+  if (V.meteo) meteoLieu().then(d => { store.set(METEO_KEY, JSON.stringify(d), true); renderCiel(d); }).catch(() => {});
   // The "before you leave" list stays open until the trip starts, then shows folded.
   document.querySelectorAll('[data-avant] details').forEach(d => d.open = tripState().phase === 'before');
   setInterval(() => { tick(); refresh(); markToday(); }, 30000);
@@ -1183,6 +1197,12 @@ show(location.hash);
 pret = true;
 try { const m = sessionStorage.getItem('toast'); sessionStorage.removeItem('toast'); if (m) toast(m); } catch {}
 
+// Map previews need the network: without it, a line of text instead of an empty frame; back online, the frames load again.
+// shortcut: navigator.onLine only sees "no network at all", not a Wi-Fi without internet (the frame then shows the browser's own error); probe a request if that matters
+const reseau = () => document.body.classList.toggle('hl', navigator.onLine === false);
+addEventListener('offline', reseau);
+addEventListener('online', () => { reseau(); document.querySelectorAll('.plan iframe').forEach(f => { f.src = f.src; }); });
+reseau();
 // Installable app with offline cache where the host allows it (not in a Claude page).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Ask the browser not to evict saved ticks and notes when space runs low.

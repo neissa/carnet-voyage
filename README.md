@@ -1,0 +1,42 @@
+# Carnet de voyage
+
+Une appli web pour téléphone qui réunit tout un voyage au même endroit : trajets, hébergements, programme jour par
+jour, liens utiles, notes et cases à cocher. Elle s'installe sur l'écran d'accueil et fonctionne sans réseau.
+
+**Ouvrir l'appli : <https://neissa.github.io/carnet-voyage/>**
+
+## Comment ça marche
+
+- La page ne contient aucun voyage. Chaque voyage est un fichier JSON que l'on importe sur son téléphone.
+- Tout reste sur le téléphone : il n'y a ni compte ni serveur. Les notes et cases cochées ne quittent pas l'appareil.
+- Un voyage passe d'un téléphone à l'autre par fichier ou par une série de QR codes, même sans réseau.
+
+## Installer
+
+1. Ouvrir l'adresse ci-dessus dans Chrome (Android) ou Safari (iPhone).
+2. Menu du navigateur, puis « Ajouter à l'écran d'accueil ». Sur iPhone, c'est aussi ce qui empêche Safari
+   d'effacer les saisies d'une appli restée longtemps fermée.
+3. Dans l'appli, « Importer un voyage » ou « Essayer avec un exemple ».
+
+## Créer son voyage
+
+Le format du fichier est décrit dans [FORMAT.md](FORMAT.md), avec un exemple complet ([exemple.json](exemple.json))
+et un prompt prêt à copier pour le faire produire par un assistant IA à partir de ses réservations.
+À l'import, l'appli contrôle le fichier et dit ce qui ne va pas.
+
+## Limites
+
+- La mémoire accordée par le navigateur est d'environ 5 Mo par téléphone. L'appli prévient quand elle est pleine.
+- La météo, les aperçus de carte et les liens ont besoin du réseau.
+
+## Développement
+
+Pas de dépendance à installer ni d'étape de construction : `index.html`, `app.js` et `sw.js` sont servis tels quels.
+Avant de publier, changer le numéro de version aux trois endroits (`app.js`, `version.json`, `sw.js`), puis :
+
+```
+node controle.mjs
+```
+
+La lecture des QR codes sur iPhone utilise [jsQR](https://github.com/cozmo/jsQR) (licence Apache 2.0, voir
+`jsqr.LICENSE.txt`).
