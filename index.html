@@ -173,6 +173,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .4); }
 .note { display: block; margin-top: 10px; color: var(--label-2); font-size: .8125rem; line-height: 1.38; }
 textarea { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 11px 12px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--label); font: 400 1.0625rem/1.3 var(--font); resize: vertical; }
 textarea:focus { outline: 2px solid var(--accent); }
+.note input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--label); font: 400 1.0625rem/1.3 var(--font); }
+.note input:focus { outline: 2px solid var(--accent); }
+.applis .check input:checked + span { color: inherit; }
 .move { display: flex; gap: 8px; margin-top: 10px; }
 .move button { flex: 1; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--fill-2); color: var(--accent-text); font: 600 .9375rem/1.2 var(--font); cursor: pointer; }
 .move button:active { opacity: .7; }
@@ -261,6 +264,7 @@ button.tab { padding: 0; border: 0; background: none; font-family: inherit; curs
 <li>Produisez un seul objet JSON valide, en UTF-8, sans commentaires. Champs obligatoires : "titre", "debut" et "fin" (AAAA-MM-JJ) et "onglets" (le premier onglet est l'accueil). Le bloc "programme" a exactement un jour par date de "debut" à "fin". Les textes sont en clair, sans HTML ni Markdown.</li>
 <li>Pour modifier une partie d'un voyage déjà importé, ne réécrivez pas tout : livrez un fichier de mise à jour partielle ({"miseAJour": "id du voyage", "racine", "remplacer", "ajouter", "supprimer"}), décrit dans la section « Mise à jour partielle » de FORMAT.md. Demandez d'abord à l'utilisateur son fichier actuel (bouton « Exporter »).</li>
 <li>Pour chaque hébergement, ajoutez un champ de saisie « Numéro et étage » par chambre et un champ « Note » (Wi-Fi, code, autre), comme décrit dans FORMAT.md.</li>
+<li>Pour une destination à l'étranger, ajoutez les blocs décrits dans FORMAT.md : « applis » (cinq à huit applis vraiment utiles, sans paquet ni lien inventé ; l'utilisateur indique lui-même dans la page celles qu'il n'a pas), « phrases », « monnaie » (avec un taux sourcé), une liste « Urgences » de numéros vérifiés, et « fuseauDepart » à la racine.</li>
 <li>Respectez les limites de FORMAT.md (section « Limites ») : un million de caractères par fichier, soit une trentaine de photos intégrées au plus ; les photos intégrées ne passent pas par QR codes.</li>
 <li>Avant de livrer, appliquez la liste « Vérifications avant de livrer » de FORMAT.md.</li>
 <li>Remettez le fichier à l'utilisateur, nommé par exemple "mon-voyage.json". C'est lui qui l'importe : sur cette page, bouton « Importer un voyage (fichier JSON) ». Il n'existe ni API ni adresse d'envoi ; ne transmettez le fichier à aucun service.</li>

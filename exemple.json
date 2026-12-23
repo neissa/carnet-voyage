@@ -6,6 +6,7 @@
   "fin": "2027-05-16",
   "voyageurs": 2,
   "fuseau": "Europe/Lisbon",
+  "fuseauDepart": "Europe/Paris",
   "statut": {
     "avant": "Exemple : départ vendredi 14 mai, vol de 7 h 10.",
     "apres": { "titre": "Obrigado", "texte": "Week-end terminé. Importez votre propre voyage depuis l'accueil." }
@@ -54,8 +55,21 @@
           { "k": "Chambre 1", "champs": [ { "id": "ex-chambre-1", "label": "Numéro et étage", "placeholder": "À remplir à l'arrivée", "haut": true } ] },
           { "k": "Note", "champs": [ { "id": "ex-wifi", "label": "Wi-Fi, code, autre", "placeholder": "Réseau et code Wi-Fi, digicode…", "lignes": 2, "brut": true, "haut": true } ] }
         ] },
+        { "type": "phrases", "id": "phrases", "titre": "Phrases utiles", "langue": "portugais", "code": "pt", "phrases": [
+          { "fr": "Bonjour", "local": "Bom dia", "dit": "bon dia" },
+          { "fr": "Merci", "local": "Obrigado", "dit": "obrigadou ; une femme dit obrigada" },
+          { "fr": "Parlez-vous anglais ?", "local": "Fala inglês?", "dit": "fala inn-glèch" },
+          { "fr": "L'addition, s'il vous plaît", "local": "A conta, por favor", "dit": "a conn-ta, pour favor" }
+        ] },
+        { "type": "applis", "id": "applis", "titre": "Applis utiles", "applis": [
+          { "nom": "Google Traduction", "pour": "Traduire un menu avec l'appareil photo. Téléchargez le portugais avant de partir.", "lien": "https://translate.google.com/?sl=fr&tl=pt&op=translate", "app": "com.google.android.apps.translate", "ios": "https://apps.apple.com/app/id414706506" },
+          { "nom": "Google Maps", "pour": "Téléchargez la carte de Lisbonne pour vous repérer sans réseau.", "lien": "https://www.google.com/maps", "app": "com.google.android.apps.maps" }
+        ] },
+        { "type": "liste", "id": "urgences", "titre": "Urgences", "items": [
+          { "k": "Urgences au Portugal (police, pompiers, médecin)", "tel": "112" }
+        ] },
         { "type": "liste", "id": "contacts", "titre": "Contacts", "items": [
-          { "k": "Urgences au Portugal", "tel": "112" }
+          { "k": "Hébergeur (numéro fictif)", "tel": "+351 21 000 00 00" }
         ] }
       ]
     }

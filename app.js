@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 38, date: '2026-12-23T16:44:56+01:00' };
+const APP = { version: 39, date: '2026-12-23T16:59:03+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -56,7 +56,7 @@ function lireVoyage(texte) {
   if (!v || typeof v !== 'object' || typeof v.titre !== 'string' || !date(v.debut) || !date(v.fin) || v.fin < v.debut
     || (v.depart != null && !date(v.depart)) || !Array.isArray(v.onglets) || !v.onglets.length)
     throw new Error('Il faut au moins "titre", "debut" et "fin" (AAAA-MM-JJ) et une liste "onglets".');
-  if (v.fuseau != null) try { new Intl.DateTimeFormat('fr', { timeZone: v.fuseau }); } catch { throw new Error('"fuseau" n\'est pas un fuseau horaire connu.'); }
+  ['fuseau', 'fuseauDepart'].forEach(k => { if (v[k] != null) try { new Intl.DateTimeFormat('fr', { timeZone: v[k] }); } catch { throw new Error(`"${k}" n'est pas un fuseau horaire connu.`); } });
   v.onglets.forEach(o => {
     if (!o || typeof o.id !== 'string' || !/^[a-z][\w-]*$/.test(o.id) || !Array.isArray(o.blocs)) throw new Error('Chaque onglet a un "id" (lettres minuscules) et des "blocs".');
   });
@@ -94,7 +94,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['plein', 'secours', 'app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
+const ID_PAGE = new Set(['applis-choisir', 'plein', 'secours', 'app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -245,6 +245,12 @@ function item(it) {
   }
   return `<li${id(it)}>${corps}${dd(it.d)}${champs(it.champs)}</li>`;
 }
+// A page cannot read which apps a phone has: the user unticks the ones they do not have ("Choisir mes applis"), once
+// per phone for all trips. Those are no longer offered, in the "applis" blocks and under the journeys.
+const SANS_KEY = 'carnet-applis-sans', cleAppli = nom => String(nom ?? '').trim().toLowerCase();
+const sansApplis = () => { try { const l = JSON.parse(store.get(SANS_KEY) || '[]'); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch { return []; } };
+const aAppli = (nom, sans = sansApplis()) => !sans.includes(cleAppli(nom));
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 // Apps worth opening for a journey: name, web address the app answers to (the website opens when the app is missing), Android package.
 const APPLIS = {
   // Wallet answers to no web address of its own, and a page may not launch an app by name: its Play Store page has an "Open" button.
@@ -283,21 +289,51 @@ function uber(b) {
   const d = p(b.de), a = p(b.a);
   return d && a ? `https://m.uber.com/looking?pickup=${d}&drop[0]=${a}` : '';
 }
-function applis(b) {
+function applis(b, sans = sansApplis()) {
   const mots = [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
   const mode = b.mode || (/\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch|freenow)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
   const nomme = k => mots.includes(APPLIS[k][0].toLowerCase());
-  const l = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
+  const tous = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
     : !Object.hasOwn(PAR_MODE, mode) ? [] : [...new Set([...Object.keys(APPLIS).filter(nomme), ...PAR_MODE[mode]])].sort((x, y) => nomme(y) - nomme(x));
+  const l = tous.filter(k => aAppli(APPLIS[k][0], sans));
   const n = voyageurs().n, van = (mode === 'vtc' || mode === 'taxi') && n >= VAN ? ` · ${n} voyageurs : commander un van` : '';
   return l.length ? `<p class="d">Applis : ${l.map(k => { const pre = k === 'uber' && uber(b); return `<a ${attrsLien({ lien: pre || APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`; }).join(' · ')}${van}</p>` : '';
 }
-console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' })) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }))
-  && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' })) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
+console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' }, [])) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }, []))
+  && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' }, [])) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
   && uber({ de: { gps: [48.7, 2.2], lieu: 'A' }, a: { gps: [48.8, 2.3] } }).startsWith('https://m.uber.com/looking?pickup=%7B%22latitude%22%3A48.7') && uber({ de: { gps: ['x', 2] }, a: { gps: [1, 2] } }) === ''
-  && applis({ k: 'Navette' }) === '' && /Uber/.test(applis({ mode: 'vtc' })) && applis({ k: 'Train', applis: [] }) === '', 'applis : choix selon le transport');
+  && applis({ k: 'Navette' }, []) === '' && /Uber/.test(applis({ mode: 'vtc' }, [])) && applis({ k: 'Train', applis: [] }, []) === '' && !/Uber/.test(applis({ mode: 'vtc' }, ['uber'])) && /Bolt/.test(applis({ mode: 'vtc' }, ['uber'])), 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
+// "applis": apps worth having for this trip. "lien" is the web address the app answers to, "app" its Android package
+// (the link then opens the app itself), "ios" its App Store page, used on an iPhone. Without "lien": the store page.
+function blocApplis(b, sans = sansApplis()) {
+  const l = (Array.isArray(b.applis) ? b.applis : []).filter(a => a && typeof a.nom === 'string' && a.nom.trim()), vues = l.filter(a => aAppli(a.nom, sans)), n = l.length - vues.length;
+  const adresse = a => (IOS && a.ios) || a.lien || (a.app ? 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(a.app) : '');
+  return (vues.length ? `<ul class="list">${vues.map(a => item({ texte: a.nom, d: a.pour, lien: adresse(a), app: a.lien && !(IOS && a.ios) ? a.app : '' })).join('')}</ul>` : '')
+    + `<p class="foot" style="margin-top:8px">${n ? `${n} appli${n > 1 ? 's' : ''} masquée${n > 1 ? 's' : ''}, car absente${n > 1 ? 's' : ''} de ce téléphone. ` : ''}<a href="#" data-applis-choisir style="display:inline-block;padding:13px 0">Choisir mes applis</a></p>`;
+}
+console.assert(/Traduction/.test(blocApplis({ applis: [{ nom: 'Traduction', app: 'a.b' }, { nom: 'Plans' }, { pour: 'sans nom' }] }, [])) && /details\?id=a\.b/.test(blocApplis({ applis: [{ nom: 'T', app: 'a.b' }] }, []))
+  && !/>Plans</.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])) && /1 appli masquée/.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])), 'applis : bloc et applis masquées');
+// "phrases": a few sentences in the country's language, readable offline; a touch shows one very large, to hold out to someone.
+const CODE_LANGUE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+function blocPhrases(b) {
+  const l = (Array.isArray(b.phrases) ? b.phrases : []).filter(p => p && typeof p.fr === 'string' && typeof p.local === 'string'), code = CODE_LANGUE.test(b.code) ? b.code : '';
+  return `<ul class="list">${l.map(p => `<li class="tap"><a href="#" data-phrase="${esc(p.local)}" data-fr="${esc(p.fr)}" data-dit="${esc(p.dit || '')}"${code ? ` lang="${code}"` : ''}><span class="k" lang="fr">${esc(p.fr)}</span>${esc(p.local)}</a>${dd(p.dit)}</li>`).join('')}</ul>`
+    + (code ? `<div class="card" style="margin-top:8px">${liens([{ texte: 'Traduire autre chose' + (typeof b.langue === 'string' ? ' en ' + b.langue : ''), lien: `https://translate.google.com/?sl=fr&tl=${code}&op=translate`, app: 'com.google.android.apps.translate' }])}<p class="d">Avant de partir, téléchargez cette langue dans l'appli de traduction pour qu'elle marche sans réseau.</p></div>` : '');
+}
+// "monnaie": a two-way converter. The rate comes from the file ("taux"), then from the network when there is some (see below).
+const DEVISE = /^[A-Z]{3}$/, nombre = t => parseFloat(String(t).replace(/\s/g, '').replace(',', '.'));
+console.assert(nombre('1 234,5') === 1234.5 && nombre('12.5') === 12.5 && Number.isNaN(nombre('')), 'monnaie : lecture d\'un montant');
+function blocMonnaie(b) {
+  const de = DEVISE.test(b.base) ? b.base : 'EUR', vers = DEVISE.test(b.devise) ? b.devise : '';
+  if (!vers || vers === de) return carte(b, lignes(b.lignes));
+  const champ = (d, sens) => `<label class="note" style="flex:1;margin-top:0">Montant en ${d}<input inputmode="decimal" autocomplete="off" data-monnaie="${sens}"></label>`;
+  return carte(b, `<div class="monnaie" data-de="${de}" data-vers="${vers}" data-taux="${+b.taux > 0 ? +b.taux : ''}"><div class="move">${champ(vers, 'vers')}${champ(de, 'de')}</div><p class="d taux" aria-live="polite"></p></div>` + lignes(b.lignes));
+}
 const BLOCS = {
+  applis: blocApplis,
+  phrases: blocPhrases,
+  monnaie: blocMonnaie,
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   // "groupes" splits one checklist into titled parts (a packing list by category).
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
@@ -414,6 +450,9 @@ const parametres = () => `${V ? `<h2 id="mes-voyages">Mes voyages</h2>
     <button type="button" class="tint" id="voyage-agenda">Mettre le voyage dans l'agenda</button>
     <p class="d">Crée un fichier d'agenda (.ics) avec chaque étape des trajets et chaque jour du programme. Ouvrez-le avec Google Agenda pour tout ajouter d'un coup.</p>` : ''}
   </div>
+  <h2>Applis du téléphone</h2>
+  <div class="card"><p class="d" style="margin-top:0">Indiquez les applis que vous n'avez pas : le carnet ne proposera que les autres, dans tous les voyages.</p>
+    <button type="button" class="tint" id="applis-choisir">Choisir mes applis</button></div>
   <h2>Appli</h2>
   <div class="card"><p style="margin-top:0">Version ${APP.version} du ${esc(dateVersion(APP.date))}</p>
     ${installee ? '' : COMMENT_INSTALLER}
@@ -512,7 +551,10 @@ function tick() {
   if (!el) return;
   if (!V.fuseau) { el.hidden = true; return; }
   const now = new Date(), dm = decalage(V.fuseau, now), h = Math.abs(dm) / 60;
-  const heure = new Intl.DateTimeFormat('fr-FR', { timeZone: V.fuseau, hour: 'numeric', minute: '2-digit' }).format(now).replace(':', ' h ');
+  const hm = tz => new Intl.DateTimeFormat('fr-FR', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(now).replace(':', ' h ');
+  const heure = hm(V.fuseau);
+  // Once there (the phone is on the trip's time), the useful hour is the one at home: "fuseauDepart".
+  if (dm === 0 && V.fuseauDepart && decalage(V.fuseauDepart, now) !== 0) { el.textContent = `Ici, il est ${heure}. À la maison, il est ${hm(V.fuseauDepart)}.`; return; }
   el.textContent = `Là-bas, il est ${heure}, ` + (dm === 0 ? 'la même heure qu\'ici.' : `${String(h).replace('.', ',')} heure${h > 1 ? 's' : ''} de ${dm > 0 ? 'plus' : 'moins'} qu'ici.`);
 }
 
@@ -1216,6 +1258,43 @@ show(location.hash);
 pret = true;
 try { const m = sessionStorage.getItem('toast'); sessionStorage.removeItem('toast'); if (m) toast(m); } catch {}
 
+// ---- "Choisir mes applis": the apps of this trip first, then every transport app the page knows ----
+function choisirApplis() {
+  const noms = new Map(), sans = sansApplis();
+  [...(V?.onglets || []).flatMap(o => o.blocs).filter(b => b?.type === 'applis' && Array.isArray(b.applis)).flatMap(b => b.applis.map(a => a?.nom)), ...Object.values(APPLIS).map(a => a[0]).sort((x, y) => x.localeCompare(y, 'fr'))]
+    .forEach(n => typeof n === 'string' && n.trim() && !noms.has(cleAppli(n)) && noms.set(cleAppli(n), n.trim()));
+  ouvrir('Mes applis', `<p>Décochez les applis que vous n'avez pas sur ce téléphone : elles ne seront plus proposées, dans aucun voyage. Une page web ne peut pas lire la liste des applis installées, c'est donc à vous de l'indiquer.</p>
+    <ul class="list checks applis">${[...noms].map(([k, n]) => `<li><label class="check"><input type="checkbox" value="${esc(k)}"${sans.includes(k) ? '' : ' checked'}><span>${esc(n)}</span></label></li>`).join('')}</ul>`);
+  let change = false;
+  sheet.querySelector('ul.applis').addEventListener('change', e => {
+    // Unticked here, plus what was unticked in other trips and is not listed in this one.
+    store.set(SANS_KEY, JSON.stringify([...sans.filter(k => !noms.has(k)), ...[...e.currentTarget.querySelectorAll('input:not(:checked)')].map(i => i.value)]));
+    change = true;
+  });
+  sheet.addEventListener('close', () => { if (change) location.reload(); }, { once: true });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-applis-choisir], #applis-choisir')) { e.preventDefault(); return choisirApplis(); }
+  const p = e.target.closest('[data-phrase]');
+  if (!p) return;
+  e.preventDefault();
+  ouvrir(p.dataset.fr, `<p${p.lang ? ` lang="${esc(p.lang)}"` : ''} style="margin:24px 0;font-size:clamp(2rem,11vw,4rem);font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere">${esc(p.dataset.phrase)}</p>${p.dataset.dit ? `<p class="d" style="text-align:center">Se prononce : ${esc(p.dataset.dit)}</p>` : ''}`);
+});
+// ---- Currency converter: last rate kept on the phone, refreshed from Frankfurter (European Central Bank rates, free, no key) ----
+document.querySelectorAll('.monnaie').forEach(async el => {
+  const { de, vers } = el.dataset, K = cache(idVoyage(V)) + 'taux-' + de + vers, [a, b] = el.querySelectorAll('input'), fmt = n => Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '';
+  let t = null;
+  try { t = JSON.parse(store.get(K)); } catch {}
+  if (!(t?.taux > 0)) t = +el.dataset.taux > 0 ? { taux: +el.dataset.taux } : null;
+  const dire = () => { el.querySelector('.taux').textContent = t ? `1 ${de} = ${String(+t.taux.toFixed(4)).replace('.', ',')} ${vers}, ` + (t.date ? `taux du ${jourFr(t.date)}.` : 'taux indicatif du fichier de voyage.') : 'Taux indisponible : il arrivera à la prochaine ouverture avec du réseau.'; };
+  a.addEventListener('input', () => { b.value = t ? fmt(nombre(a.value) / t.taux) : ''; });
+  b.addEventListener('input', () => { a.value = t ? fmt(nombre(b.value) * t.taux) : ''; });
+  dire();
+  try {
+    const r = await (await fetch(`https://api.frankfurter.dev/v1/latest?base=${de}&symbols=${vers}`)).json();
+    if (r?.rates?.[vers] > 0) { t = { taux: r.rates[vers], date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '' }; store.set(K, JSON.stringify(t), true); dire(); }
+  } catch {}   // offline, or a currency this source does not follow: the last known rate stays
+});
 // Map previews need the network: without it, a line of text instead of an empty frame; back online, the frames load again.
 // shortcut: navigator.onLine only sees "no network at all", not a Wi-Fi without internet (the frame then shows the browser's own error); probe a request if that matters
 const reseau = () => document.body.classList.toggle('hl', navigator.onLine === false);
