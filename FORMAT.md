@@ -229,6 +229,9 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
 - `champs` : `[{ "id", "label", "placeholder", "lignes", "brut", "haut" }]`, zones de saisie enregistrées sur le
   téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
   true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
+- `carte` : `{ "lieu", "gps" }`, sur n'importe quel bloc : un aperçu Google Maps sous le bloc, cadré sur environ 5 km.
+  `lieu` est le texte cherché par Google (nom et adresse) et place l'épingle ; `gps` (`[latitude, longitude]`) règle le
+  zoom selon la latitude, et place l'épingle s'il n'y a pas de `lieu`. Donnez les deux. L'aperçu demande du réseau.
 
 ### Trajet en VTC : départ et arrivée préremplis
 
@@ -271,7 +274,7 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
    les nuits en route dans une `liste`, et une `alarme` pour chaque réveil matinal.
 3. **Programme** (`calendrier`) : le bloc `programme`.
 4. **Séjour** (`lit`) : une `liste` par hébergement, dans l'ordre des nuits, avec ses dates dans le titre
-   (adresse avec lien Maps, téléphone, horaires). **Chaque hébergement** se termine par ses zones de saisie :
+   (adresse avec lien Maps, téléphone, horaires) et un aperçu `carte`. **Chaque hébergement** se termine par ses zones de saisie :
    un élément par chambre avec un champ « Numéro et étage », puis un élément « Note » avec un champ libre
    (Wi-Fi, code, parking…). Modèle : `{ "k": "Chambre 1", "champs": [{ "id": "hotel-x-chambre-1", "label": "Numéro et étage",
    "placeholder": "À remplir à l'arrivée", "haut": true }] }` et `{ "k": "Note", "champs": [{ "id": "hotel-x-note",
@@ -293,6 +296,7 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 - [ ] `voyageurs` est renseigné ; chaque `trajet` en VTC ou en taxi a `mode` et, si les adresses sont connues, `gps` aux deux bouts.
 - [ ] Les hébergements sont dans l'ordre des nuits, chacun avec ses dates dans le titre.
 - [ ] Chaque hébergement a un champ « Numéro et étage » par chambre et un champ « Note » (Wi-Fi, code, autre).
+- [ ] Chaque hébergement a un aperçu `carte` avec `lieu` et `gps`.
 - [ ] Aucun HTML ni Markdown dans les textes.
 - [ ] Les faits (horaires, adresses, numéros) viennent des documents du voyage ou d'une source vérifiée, citée dans
   `source` ; ce qui est incertain est signalé dans le texte (« à confirmer »).

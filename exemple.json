@@ -49,7 +49,7 @@
     {
       "id": "sejour", "titre": "Séjour", "icone": "lit",
       "blocs": [
-        { "type": "liste", "titre": "Hébergement", "items": [
+        { "type": "liste", "titre": "Hébergement", "carte": { "lieu": "Alfama, Lisboa", "gps": [38.7118, -9.1300] }, "items": [
           { "k": "Adresse", "texte": "Un appartement fictif dans l'Alfama", "lien": "https://www.google.com/maps/search/?api=1&query=Alfama+Lisboa" },
           { "k": "Chambre 1", "champs": [ { "id": "ex-chambre-1", "label": "Numéro et étage", "placeholder": "À remplir à l'arrivée", "haut": true } ] },
           { "k": "Note", "champs": [ { "id": "ex-wifi", "label": "Wi-Fi, code, autre", "placeholder": "Réseau et code Wi-Fi, digicode…", "lignes": 2, "brut": true, "haut": true } ] }
