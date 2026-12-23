@@ -29,6 +29,28 @@ Exemple complet et court : [`exemple.json`](exemple.json). Partir de lui est le 
 - Les informations personnelles (numéros de réservation, montants, noms) n'ont leur place que dans ce fichier,
   jamais dans le dépôt public.
 
+## Limites
+
+- **Un fichier de voyage : un million de caractères au plus.** Au-delà, l'import est refusé. Sans photo intégrée, un
+  voyage complet fait 20 000 à 40 000 caractères ; ce sont les photos intégrées (`data:image/…`) qui remplissent le
+  fichier. Au format conseillé (25 Ko, soit environ 34 000 caractères une fois en base64), comptez **une trentaine de
+  photos au plus**, moins si le reste du voyage est long. Préférez neuf photos bien choisies.
+- **Un fichier de mise à jour partielle** suit la même limite, appliquée au fichier livré puis au voyage obtenu.
+- **Par QR codes, les photos intégrées ne passent pas** : seul le reste du voyage est transmis. Un voyage riche en
+  photos se donne donc par fichier.
+- **Sur le téléphone**, les fichiers de voyage sont gardés dans la grande mémoire du navigateur (IndexedDB) : plusieurs
+  voyages avec photos tiennent sans difficulté. Les saisies de l'utilisateur (notes, cases cochées, liens ajoutés)
+  vont dans une mémoire plus petite, d'environ 5 Mo pour tous les voyages : ne prévoyez pas de champ de saisie destiné
+  à recevoir de très longs textes.
+- **Rien n'est sauvegardé ailleurs que sur le téléphone.** Ne présentez pas le carnet comme une sauvegarde : dites à
+  l'utilisateur de garder le fichier que vous lui livrez.
+- **Au lancement**, si la mémoire du téléphone ne répond pas en 4 secondes, l'appli s'ouvre une fois sans afficher les
+  voyages ; ils reviennent au lancement suivant. Si un utilisateur dit que son voyage a disparu, faites-lui d'abord
+  fermer et rouvrir l'appli avant de lui faire réimporter le fichier.
+- **Sans réseau**, le voyage s'affiche en entier, sauf la météo, les aperçus de carte (`carte`) et les images données
+  par une adresse `https://…` d'un autre site : seules les photos intégrées au fichier sont sûres partout. Mettez dans le texte ce qui doit rester lisible partout
+  (adresse, horaires, numéros).
+
 ## Identifiants (`id`)
 
 Les `id` deviennent des identifiants HTML ; ceux des cases à cocher et des champs de saisie servent aussi de clés
@@ -288,6 +310,7 @@ entier. Il s'importe par le même bouton, et les notes et cases cochées de l'ut
 ## Vérifications avant de livrer
 
 - [ ] Le JSON se lit (`JSON.parse`) ; `titre`, `debut`, `fin` et `onglets` sont présents ; `fin` ≥ `debut`.
+- [ ] Le fichier fait moins d'un million de caractères (voir « Limites »).
 - [ ] Le `programme` a exactement `fin − debut + 1` jours.
 - [ ] Tous les `id` sont uniques, au bon format, et aucun n'est réservé.
 - [ ] Chaque lien `#id` vise un `id` qui existe.
