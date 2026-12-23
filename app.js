@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 34, date: '2026-12-23T11:40:34+01:00' };
+const APP = { version: 35, date: '2026-12-23T12:18:46+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -958,19 +958,40 @@ async function montrerQR(charge) {
     i = (i + d + codes.length) % codes.length; voir();
   };
 }
+// Browsers without a built-in QR reader (every browser on iPhone): the jsQR library, fetched only there.
+const QR_NATIF = 'BarcodeDetector' in window;
+let jsqrPret = null;
+const chargerJsQR = () => jsqrPret ||= new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = 'jsqr.js'; s.onload = () => window.jsQR ? ok() : ko(new Error('jsQR')); s.onerror = () => { jsqrPret = null; s.remove(); ko(new Error('jsQR')); };
+  document.head.append(s);
+});
+// shortcut: saved for offline use by a fetch a few seconds after opening, once the service worker is in charge; a first visit closed at once has no offline reader yet
+if (!QR_NATIF) setTimeout(() => fetch('jsqr.js').catch(() => {}), 5000);
 async function lireQR() {
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-    ouvrir('Lire un QR code', '<p>Ce navigateur ne sait pas lire les QR codes. Ouvrez l\'appli dans Chrome sur Android.</p>'); return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    ouvrir('Lire un QR code', '<p>Ce navigateur ne donne pas accès à l\'appareil photo. Ouvrez l\'appli dans Safari sur iPhone ou dans Chrome sur Android.</p>'); return;
   }
   ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez les QR codes affichés sur l\'autre téléphone.</p><p id="scan-codes" class="codes" aria-hidden="true"></p>');
+  if (!QR_NATIF) try { await chargerJsQR(); } catch { $('#scan-etat').textContent = 'Le lecteur de QR codes n\'a pas pu être chargé. Vérifiez le réseau, puis réessayez.'; return; }
   try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
   catch { $('#scan-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
-  const video = sheet.querySelector('video.scan'), detector = new BarcodeDetector({ formats: ['qr_code'] }), stream = camera;
+  const video = sheet.querySelector('video.scan'), detector = QR_NATIF && new BarcodeDetector({ formats: ['qr_code'] }), stream = camera;
   video.srcObject = stream; await video.play();
+  const toile = document.createElement('canvas'), ctx = toile.getContext('2d', { willReadFrequently: true });
+  // The texts of the codes in view. jsQR reads one code per image, from a copy at most 1000 px on its long side.
+  const lire = async () => {
+    if (detector) return (await detector.detect(video).catch(() => [])).map(c => c.rawValue);
+    const k = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+    if (!w || !h) return [];
+    toile.width = w; toile.height = h; ctx.drawImage(video, 0, 0, w, h);
+    const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+    return r?.data ? [r.data] : [];
+  };
   let lot = null, recus = [];
   while (camera === stream) {
-    for (const c of await detector.detect(video).catch(() => [])) {
-      const m = lireMorceau(c.rawValue);
+    for (const t of await lire()) {
+      const m = lireMorceau(t);
       if (!m) continue;
       if (m.lot !== lot) { lot = m.lot; recus = new Array(m.n); }
       recus[m.i - 1] = m.data;
