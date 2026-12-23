@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 41, date: '2026-12-23T17:18:31+01:00' };
+const APP = { version: 42, date: '2026-12-23T17:32:50+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -94,7 +94,7 @@ function majVoyage(base, m) {
 // A whole trip, or a partial update of one: either way, the whole checked trip.
 // What an import refuses, beyond the basic shape: the checklist of FORMAT.md that a program can verify.
 // Not applied to trips already on the phone, so an older file never disappears.
-const ID_PAGE = new Set(['applis-choisir', 'plein', 'secours', 'app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
+const ID_PAGE = new Set(['phrase-dire', 'phrase-etat', 'applis-choisir', 'plein', 'secours', 'app', 'tabbar', 'sheet', 'sheet-titre', 'sheet-corps', 'sheet-fermer', 'count', 'status', 'clock', 'aujourdhui', 'meteo', 'meteo-titre', 'meteo-jours', 'meteo-ici', 'meteo-ici-res', 'aurores-titre', 'aurores-jours', 'carte-wrap', 'hero-pause', 'instructions-ia', 'mes-voyages', 'mes-liens', 'lien-gerer', 'maj', 'maj-etat', 'appli-partager', 'ordre', 'parametres', 'plus-menu']);
 const ID_DEBUT = /^(qr|b|voyage|jour|debut|fin|titre|texte)-|^note-j/;
 function problemes(v) {
   const ids = [], liens = [], pb = [];
@@ -318,6 +318,9 @@ function blocApplis(b, sans = sansApplis()) {
 }
 console.assert(/Traduction/.test(blocApplis({ applis: [{ nom: 'Traduction', app: 'a.b' }, { nom: 'Plans' }, { pour: 'sans nom' }] }, [])) && /details\?id=a\.b/.test(blocApplis({ applis: [{ nom: 'T', app: 'a.b' }] }, []))
   && !/>Plans</.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])) && /1 appli masquée/.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])), 'applis : bloc et applis masquées');
+// The phone's voice for a language code: "fi" matches "fi-FI" (and Android's "fi_FI"), not "fil-PH".
+const voixPour = (code, voix) => { const c = code.toLowerCase(), n = v => v.lang.replace('_', '-').toLowerCase(); return voix.find(v => n(v) === c) || voix.find(v => n(v).startsWith(c + '-')) || null; };
+console.assert(voixPour('fi', [{ lang: 'fil-PH' }, { lang: 'fi_FI' }]).lang === 'fi_FI' && voixPour('fi', [{ lang: 'fil-PH' }]) === null && voixPour('en', [{ lang: 'en-GB' }, { lang: 'en' }]).lang === 'en', 'phrases : choix de la voix');
 // "phrases": a few sentences in the country's language, readable offline; a touch shows one very large, to hold out to someone.
 const CODE_LANGUE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 function blocPhrases(b) {
@@ -1288,7 +1291,17 @@ document.addEventListener('click', e => {
   const p = e.target.closest('[data-phrase]');
   if (!p) return;
   e.preventDefault();
-  ouvrir(p.dataset.fr, `<p${p.lang ? ` lang="${esc(p.lang)}"` : ''} style="margin:24px 0;font-size:clamp(2rem,11vw,4rem);font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere">${esc(p.dataset.phrase)}</p>${p.dataset.dit ? `<p class="d" style="text-align:center">Se prononce : ${esc(p.dataset.dit)}</p>` : ''}`);
+  ouvrir(p.dataset.fr, `<p${p.lang ? ` lang="${esc(p.lang)}"` : ''} style="margin:24px 0;font-size:clamp(2rem,11vw,4rem);font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere">${esc(p.dataset.phrase)}</p>${p.dataset.dit ? `<p class="d" style="text-align:center">Se prononce : ${esc(p.dataset.dit)}</p>` : ''}`
+    + (p.lang && 'speechSynthesis' in window ? '<button type="button" class="tint" id="phrase-dire">Écouter</button><p class="d" id="phrase-etat" aria-live="polite"></p>' : ''));
+  // Read aloud by the phone's own speech engine, in the block's language ("code"); nothing is sent anywhere by the page.
+  $('#phrase-dire')?.addEventListener('click', () => {
+    const u = new SpeechSynthesisUtterance(p.dataset.phrase.replace(/\s·\s/g, ', ')), voix = voixPour(p.lang, speechSynthesis.getVoices());
+    u.lang = p.lang; u.rate = .85;
+    if (voix) u.voice = voix;
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled' && $('#phrase-etat')) $('#phrase-etat').textContent = 'Ce téléphone n\'a pas de voix pour cette langue. Ajoutez-la dans ses réglages de synthèse vocale.'; };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  });
+  sheet.addEventListener('close', () => window.speechSynthesis?.cancel(), { once: true });
 });
 // ---- Currency converter: last rate kept on the phone, refreshed from Frankfurter (European Central Bank rates, free, no key) ----
 document.querySelectorAll('.monnaie').forEach(async el => {

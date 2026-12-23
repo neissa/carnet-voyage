@@ -295,17 +295,20 @@ contient : si l'utilisateur vous dit quelles applis il utilise, ne mettez que ce
 ] }
 ```
 
-Lisible sans réseau. Toucher une phrase l'affiche en très grand, pour la montrer à quelqu'un.
+Lisible sans réseau. Toucher une phrase l'affiche en très grand, pour la montrer à quelqu'un. Avec `code`, un bouton
+« Écouter » la fait lire à voix haute par le téléphone, dans cette langue.
 
 | Champ | Description |
 | --- | --- |
 | `phrases` | Liste de `{ "fr", "local", "dit" }` : la phrase en français, sa traduction, et sa prononciation écrite pour un francophone (facultative). |
-| `code` | Code de la langue (`pt`, `fi`, `en`, `ja`). Ajoute sous la liste un lien « Traduire autre chose » vers Google Traduction, réglé du français vers cette langue. |
+| `code` | Code de la langue (`pt`, `fi`, `en`, `ja`), à donner toujours : il règle la voix du bouton « Écouter ». Ajoute aussi sous la liste un lien « Traduire autre chose » vers Google Traduction, réglé du français vers cette langue. |
 | `langue` | Nom de la langue en français (« portugais »), repris dans ce lien. |
 
 - **Dix à quinze phrases**, celles qu'on dit vraiment : saluer, remercier, s'excuser, « parlez-vous anglais ? »,
   demander son chemin, commander, payer, une allergie ou un régime, « j'ai besoin d'aide », « appelez un médecin ».
   Adaptez au voyage (location de ski, station-service, enfants).
+- `local` ne contient que la phrase à dire, sans parenthèse ni commentaire : elle est lue telle quelle à voix haute.
+  Les précisions vont dans `dit`.
 - Écrivez dans l'alphabet du pays. `dit` devient indispensable quand cet alphabet n'est pas latin.
 - N'écrivez que des traductions dont vous êtes sûr : une phrase fausse montrée à quelqu'un est pire que pas de
   phrase. Inutile dans un pays francophone.
