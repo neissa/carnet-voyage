@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 42, date: '2026-12-23T17:32:50+01:00' };
+const APP = { version: 43, date: '2026-12-23T17:41:04+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -561,9 +561,17 @@ function direHeure(tz, now = new Date()) {
   if (dm === 0 && V.fuseauDepart && decalage(V.fuseauDepart, now) !== 0) return `Ici, il est ${hm(tz)}. À la maison, il est ${hm(V.fuseauDepart)}.`;
   return `Là-bas, il est ${hm(tz)}, ` + (dm === 0 ? 'la même heure qu\'ici.' : `${String(h).replace('.', ',')} heure${h > 1 ? 's' : ''} de ${dm > 0 ? 'plus' : 'moins'} qu'ici.`);
 }
+// A clock in a list line: the plain time there and the gap with the phone, so the home country and each visited
+// country can sit side by side whatever side of the trip the phone is on.
+function heureLigne(tz, now = new Date()) {
+  const dm = decalage(tz, now), h = Math.abs(dm) / 60;
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(now).replace(':', ' h ')
+    + (dm === 0 ? ', l\'heure de ce téléphone.' : `, ${String(h).replace('.', ',')} heure${h > 1 ? 's' : ''} de ${dm > 0 ? 'plus' : 'moins'} qu'ici.`);
+}
+console.assert(/^\d{1,2} h \d\d, l'heure de ce téléphone\.$/.test(heureLigne(Intl.DateTimeFormat().resolvedOptions().timeZone)), 'heure : ligne d\'horloge');
 function tick() {
   // An unknown zone in a list line hides that clock instead of stopping the page.
-  document.querySelectorAll('.horloge').forEach(el => { try { el.textContent = direHeure(el.dataset.fuseau); } catch { el.hidden = true; } });
+  document.querySelectorAll('.horloge').forEach(el => { try { el.textContent = heureLigne(el.dataset.fuseau); } catch { el.hidden = true; } });
   const el = $('#clock');
   if (!el) return;
   if (!V.fuseau) { el.hidden = true; return; }

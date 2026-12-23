@@ -54,10 +54,16 @@
           { "k": "Adresse", "texte": "Un appartement fictif dans l'Alfama", "lien": "https://www.google.com/maps/search/?api=1&query=Alfama+Lisboa" },
           { "k": "Chambre 1", "champs": [ { "id": "ex-chambre-1", "label": "Numéro et étage", "placeholder": "À remplir à l'arrivée", "haut": true } ] },
           { "k": "Note", "champs": [ { "id": "ex-wifi", "label": "Wi-Fi, code, autre", "placeholder": "Réseau et code Wi-Fi, digicode…", "lignes": 2, "brut": true, "haut": true } ] }
-        ] },
+        ] }
+      ]
+    },
+    {
+      "id": "info", "titre": "Info", "icone": "info",
+      "blocs": [
         { "type": "liste", "id": "informations", "titre": "Informations", "items": [
           { "k": "Urgences au Portugal (police, pompiers, médecin)", "tel": "112" },
-          { "k": "Heure", "fuseau": "Europe/Lisbon" },
+          { "k": "Heure en France", "fuseau": "Europe/Paris" },
+          { "k": "Heure au Portugal", "fuseau": "Europe/Lisbon" },
           { "k": "Monnaie", "texte": "Euro, comme en France. Pourboire : arrondir, ou 5 à 10 % au restaurant." },
           { "k": "Prises", "texte": "Les mêmes qu'en France." }
         ] },
