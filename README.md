@@ -18,10 +18,23 @@ jour, liens utiles, notes et cases à cocher. Elle s'installe sur l'écran d'acc
    d'effacer les saisies d'une appli restée longtemps fermée.
 3. Dans l'appli, « Importer un voyage » ou « Essayer avec un exemple ».
 
+## Utiliser pendant le voyage
+
+- **Dépenses et photos.** Sur l'accueil, « Mes liens » propose d'ajouter le groupe de dépenses (Tricount, Splitwise) et
+  l'album photo partagé (Google Photos). Créez-les, copiez leur lien de partage, collez-le : il reste à portée de main.
+- **Vols.** Sous chaque vol dont le numéro est connu, « Suivre le vol en direct » ouvre FlightAware ou Flightradar24 sur ce
+  vol. Il faut du réseau, et le carnet n'envoie pas d'alerte.
+- **Applis.** Dans Paramètres, « Choisir mes applis » permet de décocher celles que vous n'avez pas (Tricount, Polarsteps, Airbnb,
+  FlightAware, SNCF Connect…) : elles ne sont plus proposées.
+- **Sans réseau.** Tout ce qui est écrit dans le voyage se lit partout. Avant de partir, vérifiez que chaque réservation y
+  figure en entier : référence, adresse, heures, téléphone. Un lien seul ne s'ouvrira pas sans réseau.
+- **Notes.** Numéros de chambre, code Wi-Fi et remarques s'écrivent directement dans le carnet.
+
 ## Créer son voyage
 
 Le format du fichier est décrit dans [FORMAT.md](FORMAT.md), avec un exemple complet ([exemple.json](exemple.json))
-et un prompt prêt à copier pour le faire produire par un assistant IA à partir de ses réservations.
+et un prompt prêt à copier pour le faire produire par un assistant IA à partir de ses réservations. Donnez-lui les
+confirmations complètes (mails et pièces jointes) : ce sont elles qui rendent le carnet utilisable hors ligne.
 À l'import, l'appli contrôle le fichier et dit ce qui ne va pas.
 
 ## Limites

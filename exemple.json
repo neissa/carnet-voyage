@@ -32,7 +32,8 @@
           { "type": "avion", "debut": "2027-05-14T07:10+02:00", "fin": "2027-05-14T08:50+01:00", "titre": "7:10 Vol Paris → Lisbonne", "detail": "Arrivée 8:50 heure locale", "lien": "#vol" }
         ] },
         { "type": "trajet", "id": "taxi-aller", "k": "Taxi vers l'aéroport", "mode": "taxi", "de": { "heure": "05:00", "lieu": "Paris, domicile", "gps": [48.8566, 2.3522] }, "duree": "40 min", "a": { "heure": "05:40", "lieu": "Aéroport d'Orly", "gps": [48.7288, 2.3597] } },
-        { "type": "trajet", "id": "vol", "k": "Vol aller", "de": { "heure": "07:10", "lieu": "Paris" }, "duree": "2 h 40", "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
+        { "type": "trajet", "id": "vol", "k": "Vol aller · TAP Air Portugal", "vol": "TP440", "de": { "heure": "07:10", "lieu": "Paris" }, "duree": "2 h 40", "a": { "heure": "08:50", "lieu": "Lisbonne, heure locale" },
+          "lignes": ["Référence EXEMPL, au nom de Dupont. Orly, terminal à confirmer. Places 12A et 12B.", { "d": "Un bagage cabine de 8 kg par personne. Enregistrement jusqu'à 6 h 10." }],
           "qr": "EXEMPLE-BILLET-PARIS-LISBONNE-12A",
           "liens": [ { "texte": "Rappel dans l'agenda : réveil à 4 h 15", "alarme": { "jour": "2027-05-14", "h": 4, "m": 15, "message": "Réveil : taxi à 5 h" } } ],
           "champs": [ { "id": "ex-note-vol", "label": "Note" } ] }
@@ -52,6 +53,8 @@
       "blocs": [
         { "type": "liste", "titre": "Hébergement", "carte": { "lieu": "Alfama, Lisboa", "gps": [38.7118, -9.1300] }, "items": [
           { "k": "Adresse", "texte": "Un appartement fictif dans l'Alfama", "lien": "https://www.google.com/maps/search/?api=1&query=Alfama+Lisboa" },
+          { "k": "Réservation", "texte": "Airbnb, référence HMEXEMPLE, au nom de Dupont", "d": "Payée en entier. Annulation gratuite jusqu'au 9 mai.", "applis": ["airbnb"] },
+          { "k": "Arrivée et départ", "texte": "À partir de 15 h ; départ avant 11 h.", "d": "Boîte à clés à gauche de la porte, code envoyé la veille." },
           { "k": "Chambre 1", "champs": [ { "id": "ex-chambre-1", "label": "Numéro et étage", "placeholder": "À remplir à l'arrivée", "haut": true } ] },
           { "k": "Note", "champs": [ { "id": "ex-wifi", "label": "Wi-Fi, code, autre", "placeholder": "Réseau et code Wi-Fi, digicode…", "lignes": 2, "brut": true, "haut": true } ] }
         ] }
@@ -75,7 +78,8 @@
         ] },
         { "type": "applis", "id": "applis", "titre": "Applis utiles", "applis": [
           { "nom": "Google Traduction", "pour": "Traduire un menu avec l'appareil photo. Téléchargez le portugais avant de partir.", "lien": "https://translate.google.com/?sl=fr&tl=pt&op=translate", "app": "com.google.android.apps.translate", "ios": "https://apps.apple.com/app/id414706506" },
-          { "nom": "Google Maps", "pour": "Téléchargez la carte de Lisbonne pour vous repérer sans réseau.", "lien": "https://www.google.com/maps", "app": "com.google.android.apps.maps" }
+          { "nom": "Google Maps", "pour": "Téléchargez la carte de Lisbonne pour vous repérer sans réseau.", "lien": "https://www.google.com/maps", "app": "com.google.android.apps.maps" },
+          { "cle": "polarsteps", "pour": "Garder la trace du trajet et le partager avec les proches." }
         ] },
         { "type": "liste", "id": "contacts", "titre": "Contacts", "items": [
           { "k": "Hébergeur (numéro fictif)", "tel": "+351 21 000 00 00" }
