@@ -78,7 +78,7 @@
         ] },
         { "type": "applis", "id": "applis", "titre": "Applis utiles", "applis": [
           { "nom": "Google Traduction", "pour": "Traduire un menu avec l'appareil photo. Téléchargez le portugais avant de partir.", "lien": "https://translate.google.com/?sl=fr&tl=pt&op=translate", "app": "com.google.android.apps.translate", "ios": "https://apps.apple.com/app/id414706506" },
-          { "nom": "Google Maps", "pour": "Téléchargez la carte de Lisbonne pour vous repérer sans réseau.", "lien": "https://www.google.com/maps", "app": "com.google.android.apps.maps" },
+          { "cle": "google-maps", "pour": "Téléchargez la carte de Lisbonne pour vous repérer sans réseau." },
           { "cle": "polarsteps", "pour": "Garder la trace du trajet et le partager avec les proches." }
         ] },
         { "type": "liste", "id": "contacts", "titre": "Contacts", "items": [

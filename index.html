@@ -176,6 +176,10 @@ textarea:focus { outline: 2px solid var(--accent); }
 .note input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill-2); color: var(--label); font: 400 1.0625rem/1.3 var(--font); }
 .note input:focus { outline: 2px solid var(--accent); }
 .applis .check input:checked + span { color: inherit; }
+.applis li { display: flex; align-items: center; }
+.applis .check { flex: 1; min-width: 0; }
+.store { display: inline-flex; flex: none; align-items: center; min-height: 44px; font-size: .9375rem; }
+.applis .store { padding: 0 16px; }
 .move { display: flex; gap: 8px; margin-top: 10px; }
 .move button { flex: 1; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--fill-2); color: var(--accent-text); font: 600 .9375rem/1.2 var(--font); cursor: pointer; }
 .move button:active { opacity: .7; }
@@ -266,7 +270,7 @@ button.tab { padding: 0; border: 0; background: none; font-family: inherit; curs
 <li>Recopiez en texte toutes les données de réservation (référence, nom, heures, adresse, téléphone, places, bagages, reste à payer, annulation) : le carnet doit suffire sans réseau, et un lien vers Airbnb, Booking.com ou une compagnie ne remplace jamais ces informations. Voir la section « Réservations » de FORMAT.md. Donnez le numéro de chaque vol dans « vol » : la page ajoute le suivi en direct.</li>
 <li>Demandez à l'utilisateur le lien de son groupe de dépenses (Tricount ou équivalent) et celui de l'album photo partagé (Google Photos ou équivalent), et mettez-les dans « liens » à la racine. N'inventez aucune adresse.</li>
 <li>Pour chaque hébergement, ajoutez un champ de saisie « Numéro et étage » par chambre et un champ « Note » (Wi-Fi, code, autre), comme décrit dans FORMAT.md.</li>
-<li>Pour une destination à l'étranger : regroupez urgences (numéros vérifiés), heure (ligne « fuseau ») et monnaie (ligne « monnaie » avec un taux sourcé) dans une seule liste « Informations » de l'onglet « info », pas dans un bloc chacune, avec une ligne d'heure pour le pays d'origine et une par pays visité ; mettez-y aussi les phrases, les applis et les contacts ; ajoutez « fuseauDepart » à la racine, un bloc « phrases » et un bloc « applis » (cinq à huit applis vraiment utiles, sans paquet ni lien inventé ; l'utilisateur indique lui-même dans la page celles qu'il n'a pas). Voir FORMAT.md.</li>
+<li>Pour une destination à l'étranger : regroupez urgences (numéros vérifiés), heure (ligne « fuseau ») et monnaie (ligne « monnaie » avec un taux sourcé) dans une seule liste « Informations » de l'onglet « info », pas dans un bloc chacune, avec une ligne d'heure pour le pays d'origine et une par pays visité ; mettez-y aussi les phrases, les applis et les contacts ; ajoutez « fuseauDepart » à la racine, un bloc « phrases » et un bloc « applis » (cinq à huit applis vraiment utiles, dont celles propres à la destination : plan des pistes de la station, formalités d'entrée, parc, transport local ; sans paquet ni lien inventé ; l'utilisateur indique lui-même dans la page celles qu'il n'a pas). Voir FORMAT.md.</li>
 <li>Respectez les limites de FORMAT.md (section « Limites ») : un million de caractères par fichier, soit une trentaine de photos intégrées au plus ; les photos intégrées ne passent pas par QR codes.</li>
 <li>Avant de livrer, appliquez la liste « Vérifications avant de livrer » de FORMAT.md.</li>
 <li>Remettez le fichier à l'utilisateur, nommé par exemple "mon-voyage.json". C'est lui qui l'importe : sur cette page, bouton « Importer un voyage (fichier JSON) ». Il n'existe ni API ni adresse d'envoi ; ne transmettez le fichier à aucun service.</li>

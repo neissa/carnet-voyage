@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 44, date: '2026-12-23T20:13:21+01:00' };
+const APP = { version: 45, date: '2026-12-23T20:29:29+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -255,41 +255,69 @@ const SANS_KEY = 'carnet-applis-sans', cleAppli = nom => String(nom ?? '').trim(
 const sansApplis = () => { try { const l = JSON.parse(store.get(SANS_KEY) || '[]'); return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; } catch { return []; } };
 const aAppli = (nom, sans = sansApplis()) => !sans.includes(cleAppli(nom));
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-// Apps worth opening for a journey, a lodging, shared expenses or a travel diary: name, web address the app answers to (the website opens when the app is missing), Android package.
+// Apps worth opening for a journey, a lodging, shared expenses or a travel diary: name, web address the app answers to (the website opens when the app is missing), Android package, App Store id.
 const APPLIS = {
-  // Wallet answers to no web address of its own, and a page may not launch an app by name: its Play Store page has an "Open" button.
-  wallet: ['Google Wallet', 'https://play.google.com/store/apps/details?id=com.google.android.apps.walletnfcrel', ''],
-  'sncf-connect': ['SNCF Connect', 'https://www.sncf-connect.com/app/trips', 'com.vsct.vsc.mobile.horaireetresa.android'],
-  ouigo: ['OUIGO', 'https://www.ouigo.com/', 'com.sncf.ouigo'],
-  trainline: ['Trainline', 'https://www.thetrainline.com/my-account/bookings', 'com.thetrainline'],
-  eurostar: ['Eurostar', 'https://www.eurostar.com/', 'com.eurostar.androidapp'],
-  freenow: ['FREENOW', 'https://www.free-now.com/', 'taxi.android.client'],
-  uber: ['Uber', 'https://m.uber.com/ul/', 'com.ubercab'],
-  bolt: ['Bolt', 'https://bolt.eu/', 'ee.mtakso.client'],
-  heetch: ['Heetch', 'https://www.heetch.com/', 'com.heetch'],
-  g7: ['G7', 'https://www.g7.fr/', 'fr.taxisg7.grandpublic'],
-  flixbus: ['FlixBus', 'https://www.flixbus.fr/', 'de.flixbus.app'],
-  blablacar: ['BlaBlaCar', 'https://www.blablacar.fr/', 'com.comuto'],
-  'air-france': ['Air France', 'https://wwws.airfrance.fr/trip', 'com.airfrance.android.dinamoprd'],
-  klm: ['KLM', 'https://www.klm.fr/trip', 'com.afklm.mobile.android.gomobile.klm'],
-  delta: ['Delta', 'https://www.delta.com/mytrips/', 'com.delta.mobile.android'],
-  transavia: ['Transavia', 'https://www.transavia.com/', 'com.transavia.android'],
-  easyjet: ['easyJet', 'https://www.easyjet.com/', 'com.mttnow.droid.easyjet'],
-  ryanair: ['Ryanair', 'https://www.ryanair.com/', 'com.ryanair.cheapflights'],
-  lufthansa: ['Lufthansa', 'https://www.lufthansa.com/', 'com.lufthansa.android.lufthansa'],
-  finnair: ['Finnair', 'https://www.finnair.com/', 'com.finnair'],
-  flightaware: ['FlightAware', 'https://www.flightaware.com/', 'com.flightaware.android.liveFlightTracker'],
-  flightradar24: ['Flightradar24', 'https://www.flightradar24.com/', 'com.flightradar24free'],
-  airbnb: ['Airbnb', 'https://www.airbnb.fr/trips', 'com.airbnb.android'],
-  booking: ['Booking.com', 'https://secure.booking.com/mytrips.html', 'com.booking'],
-  hotels: ['Hotels.com', 'https://www.hotels.com/trips', 'com.hcom.android'],
-  abritel: ['Abritel', 'https://www.abritel.fr/', 'com.vacationrentals.homeaway'],
-  tricount: ['Tricount', 'https://tricount.com/', 'com.tribab.tricount.android'],
-  splitwise: ['Splitwise', 'https://www.splitwise.com/', 'com.Splitwise.SplitwiseMobile'],
-  'google-photos': ['Google Photos', 'https://photos.google.com/', 'com.google.android.apps.photos'],
-  polarsteps: ['Polarsteps', 'https://www.polarsteps.com/', 'com.polarsteps'],
-  findpenguins: ['FindPenguins', 'https://findpenguins.com/', 'com.findpenguins.app'],
+  // An app that answers to no web address ('') opens on its store page, which has an "Open" button: a page may not launch an app by name.
+  wallet: IOS ? ['Apple Wallet', '', '', 1160481993] : ['Google Wallet', '', 'com.google.android.apps.walletnfcrel'],
+  'sncf-connect': ['SNCF Connect', 'https://www.sncf-connect.com/app/trips', 'com.vsct.vsc.mobile.horaireetresa.android', 343889987],
+  ouigo: ['OUIGO', 'https://www.ouigo.com/', 'com.sncf.ouigo', 621194412],
+  trainline: ['Trainline', 'https://www.thetrainline.com/my-account/bookings', 'com.thetrainline', 334235181],
+  eurostar: ['Eurostar', 'https://www.eurostar.com/', 'com.eurostar.androidapp', 453671246],
+  freenow: ['FREENOW', 'https://www.free-now.com/', 'taxi.android.client', 357852748],
+  uber: ['Uber', 'https://m.uber.com/ul/', 'com.ubercab', 368677368],
+  bolt: ['Bolt', 'https://bolt.eu/', 'ee.mtakso.client', 675033630],
+  heetch: ['Heetch', 'https://www.heetch.com/', 'com.heetch', 693137280],
+  g7: ['G7', 'https://www.g7.fr/', 'fr.taxisg7.grandpublic', 402196027],
+  flixbus: ['FlixBus', 'https://www.flixbus.fr/', 'de.flixbus.app', 778437357],
+  blablacar: ['BlaBlaCar', 'https://www.blablacar.fr/', 'com.comuto', 341329033],
+  'air-france': ['Air France', 'https://wwws.airfrance.fr/trip', 'com.airfrance.android.dinamoprd', 391968627],
+  klm: ['KLM', 'https://www.klm.fr/trip', 'com.afklm.mobile.android.gomobile.klm', 391732065],
+  delta: ['Delta', 'https://www.delta.com/mytrips/', 'com.delta.mobile.android', 388491656],
+  transavia: ['Transavia', 'https://www.transavia.com/', 'com.transavia.android', 582302037],
+  easyjet: ['easyJet', 'https://www.easyjet.com/', 'com.mttnow.droid.easyjet', 483568103],
+  ryanair: ['Ryanair', 'https://www.ryanair.com/', 'com.ryanair.cheapflights', 504270602],
+  lufthansa: ['Lufthansa', 'https://www.lufthansa.com/', 'com.lufthansa.android.lufthansa', 299219152],
+  finnair: ['Finnair', 'https://www.finnair.com/', 'com.finnair', 933867978],
+  flightaware: ['FlightAware', 'https://www.flightaware.com/', 'com.flightaware.android.liveFlightTracker', 316793974],
+  flightradar24: ['Flightradar24', 'https://www.flightradar24.com/', 'com.flightradar24free', 382233851],
+  airbnb: ['Airbnb', 'https://www.airbnb.fr/trips', 'com.airbnb.android', 401626263],
+  booking: ['Booking.com', 'https://secure.booking.com/mytrips.html', 'com.booking', 367003839],
+  hotels: ['Hotels.com', 'https://www.hotels.com/trips', 'com.hcom.android', 284971959],
+  abritel: ['Abritel', 'https://www.abritel.fr/', 'com.vacationrentals.homeaway', 642441300],
+  tricount: ['Tricount', 'https://tricount.com/', 'com.tribab.tricount.android', 349866256],
+  splitwise: ['Splitwise', 'https://www.splitwise.com/', 'com.Splitwise.SplitwiseMobile', 458023433],
+  'google-photos': ['Google Photos', 'https://photos.google.com/', 'com.google.android.apps.photos', 962194608],
+  polarsteps: ['Polarsteps', 'https://www.polarsteps.com/', 'com.polarsteps', 947925763],
+  findpenguins: ['FindPenguins', 'https://findpenguins.com/', 'com.findpenguins.app', 721334305],
+  carnet: ['Mon Carnet de Voyage', '', 'com.ceag.app', 6444896088],
+  turo: ['Turo', 'https://turo.com/fr/fr/trips', 'com.relayrides.android.relayrides', 555063314],
+  discovercars: ['DiscoverCars', 'https://www.discovercars.com/fr', 'com.ni.discovercars', 1536550854],
+  holafly: ['Holafly', 'https://esim.holafly.com/fr/', 'com.holafly.holafly', 1629600786],
+  mpc: ['Mobile Passport Control', '', 'gov.dhs.cbp.pspd.mpc', 1520656722],
+  'google-maps': ['Google Maps', 'https://www.google.com/maps', 'com.google.android.apps.maps', 585027354],
+  'google-traduction': ['Google Traduction', 'https://translate.google.com/?sl=fr&op=translate', 'com.google.android.apps.translate', 414706506],
 };
+const CATEGORIES = {
+  'Train et bus': ['sncf-connect', 'ouigo', 'trainline', 'eurostar', 'flixbus', 'blablacar'],
+  'Taxi et VTC': ['freenow', 'uber', 'bolt', 'heetch', 'g7'],
+  'Location de voiture': ['turo', 'discovercars'],
+  'Compagnies aériennes': ['air-france', 'klm', 'delta', 'transavia', 'easyjet', 'ryanair', 'lufthansa', 'finnair'],
+  'Suivi des vols': ['flightaware', 'flightradar24'],
+  'Billets et formalités': ['wallet', 'mpc'],
+  'Hébergement': ['airbnb', 'booking', 'hotels', 'abritel'],
+  'Cartes et traduction': ['google-maps', 'google-traduction'],
+  'Internet à l\'étranger': ['holafly'],
+  'Dépenses partagées': ['tricount', 'splitwise'],
+  'Carnet de route et photos': ['polarsteps', 'findpenguins', 'carnet', 'google-photos'],
+};
+console.assert(Object.values(CATEGORIES).flat().sort().join() === Object.keys(APPLIS).sort().join(), 'applis : chacune dans une catégorie, une seule fois');
+const categorieDe = k => Object.keys(CATEGORIES).find(c => CATEGORIES[c].includes(k)) || '';
+const cleParNom = nom => Object.keys(APPLIS).find(k => cleAppli(APPLIS[k][0]) === cleAppli(nom)) || '';
+const storeIos = k => APPLIS[k][3] ? 'https://apps.apple.com/fr/app/id' + APPLIS[k][3] : '';
+// The store of this phone: App Store on an iPhone, Play Store elsewhere; '' when the app has no known page there.
+const NOM_BOUTIQUE = IOS ? 'App Store' : 'Play Store';
+const boutique = (paquet, ios, iphone = IOS) => iphone ? (/^https:\/\/apps\.apple\.com\//.test(ios) ? ios : '') : /^[a-z]\w*(\.\w+)+$/i.test(paquet) ? 'https://play.google.com/store/apps/details?id=' + paquet : '';
+console.assert(boutique('a.b', '', false).endsWith('?id=a.b') && boutique('a.b', '', true) === '' && boutique('', 'https://apps.apple.com/app/id1', true).endsWith('id1') && boutique('x y', '', false) === '', 'applis : boutique');
 // Flight trackers, opened on the flight itself. Its number comes from "vol" ("DL221"), else from the journey's title.
 // FlightAware only answers to the airline's three-letter code (DAL221; DL221 gives "Unknown Flight"), so an airline
 // missing here gets Flightradar24 alone, which takes the usual number.
@@ -301,7 +329,7 @@ const SUIVI = {
 };
 console.assert(numeroVol({ k: 'Vol · Delta DL221' }).join() === 'DL,221' && numeroVol({ vol: 'af 006' }).join() === 'AF,6' && numeroVol({ k: 'Vol aller · Transavia France' }) === null && numeroVol({ k: 'Vol DL221', vol: 'à confirmer' }) === null
   && SUIVI.flightaware(['DL', '221']).endsWith('/DAL221') && SUIVI.flightaware(['ZZ', '1']) === '' && SUIVI.flightradar24(['DL', '221']).endsWith('/dl221'), 'vol : numéro et suivi');
-const PAR_MODE = { train: ['sncf-connect', 'ouigo', 'trainline', 'wallet'], avion: ['wallet', 'flightaware', 'flightradar24'], vtc: ['freenow', 'uber', 'bolt', 'heetch'], taxi: ['freenow', 'g7', 'uber'], bus: ['flixbus', 'blablacar', 'wallet'] };
+const PAR_MODE = { train: ['sncf-connect', 'ouigo', 'trainline', 'wallet'], avion: ['wallet', 'flightaware', 'flightradar24'], vtc: ['freenow', 'uber', 'bolt', 'heetch'], taxi: ['freenow', 'g7', 'uber'], bus: ['flixbus', 'blablacar', 'wallet'], voiture: ['turo', 'discovercars'] };
 // Who travels: "voyageurs" in the file is a count, or a list of names (or of { "nom" }).
 const voyageurs = (v = V) => { const l = v?.voyageurs; return Array.isArray(l) ? { n: l.length, noms: l.map(x => typeof x === 'string' ? x : x?.nom).filter(Boolean) } : { n: Math.max(0, Math.trunc(+l) || 0), noms: [] }; };
 const VAN = 5;   // from this many travellers a standard car (4 seats) is too small
@@ -325,28 +353,32 @@ function applis(b, sans = sansApplis()) {
   // Under a flight, a tracker is only worth a link when it opens that flight.
   const tous = candidats.filter(k => mode !== 'avion' || !Object.hasOwn(SUIVI, k) || suivi(k));
   const retenues = tous.filter(k => aAppli(APPLIS[k][0], sans)), l = retenues.filter(k => !suivi(k)), suivis = retenues.filter(suivi);
-  const lienAppli = (k, lien) => `<a ${attrsLien({ lien, app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`;
+  const lienAppli = (k, lien) => `<a ${attrsLien({ lien, app: APPLIS[k][1] ? APPLIS[k][2] : '' })}>${esc(APPLIS[k][0])}</a>`;
   const n = voyageurs().n, van = (mode === 'vtc' || mode === 'taxi') && n >= VAN ? ` · ${n} voyageurs : commander un van` : '';
   // "Choisir" lists only this journey's candidates: one or two ticks settle every journey of that kind, in all trips.
-  return tous.length ? `${suivis.length ? `<p>Suivre le vol ${vol.join('')} en direct : ${suivis.map(k => lienAppli(k, suivi(k))).join(' · ')}</p>` : ''}<p class="d">Applis : ${l.length ? '' : 'aucune retenue'}${l.map(k => lienAppli(k, (k === 'uber' && uber(b)) || APPLIS[k][1])).join(' · ')}${van} · <a href="#" data-applis-choisir="${esc(tous.join(','))}">Choisir</a></p>` : '';
+  return tous.length ? `${suivis.length ? `<p>Suivre le vol ${vol.join('')} en direct : ${suivis.map(k => lienAppli(k, suivi(k))).join(' · ')}</p>` : ''}<p class="d">Applis : ${l.length ? '' : 'aucune retenue'}${l.map(k => lienAppli(k, (k === 'uber' && uber(b)) || APPLIS[k][1] || boutique(APPLIS[k][2], storeIos(k)))).join(' · ')}${van} · <a href="#" data-applis-choisir="${esc(tous.join(','))}">Choisir</a></p>` : '';
 }
-console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' }, [])) && /^<p>Suivre le vol DL221 en direct : <a [^>]*DAL221[^>]*>FlightAware<\/a> · <a [^>]*dl221[^>]*>Flightradar24<\/a><\/p><p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }, []))
+console.assert(/OUIGO.*SNCF Connect.*Trainline.*(Google|Apple) Wallet/.test(applis({ k: 'Train · OUIGO 7660' }, [])) && /^<p>Suivre le vol DL221 en direct : <a [^>]*DAL221[^>]*>FlightAware<\/a> · <a [^>]*dl221[^>]*>Flightradar24<\/a><\/p><p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>(Google|Apple) Wallet/.test(applis({ k: 'Vol · Delta DL221' }, []))
   && !/FlightAware|Flightradar/.test(applis({ k: 'Vol aller' }, [])) && !/FlightAware/.test(applis({ k: 'Vol DL221' }, ['flightaware'])) && /Airbnb/.test(applis({ applis: ['airbnb'] }, []))
   && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' }, [])) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
   && uber({ de: { gps: [48.7, 2.2], lieu: 'A' }, a: { gps: [48.8, 2.3] } }).startsWith('https://m.uber.com/looking?pickup=%7B%22latitude%22%3A48.7') && uber({ de: { gps: ['x', 2] }, a: { gps: [1, 2] } }) === ''
   && applis({ k: 'Navette' }, []) === '' && /Uber/.test(applis({ mode: 'vtc' }, [])) && applis({ k: 'Train', applis: [] }, []) === '' && !/Uber/.test(applis({ mode: 'vtc' }, ['uber'])) && /Bolt/.test(applis({ mode: 'vtc' }, ['uber'])) && /aucune retenue.*data-applis-choisir="freenow,uber,bolt,heetch"/.test(applis({ mode: 'vtc' }, ['freenow', 'uber', 'bolt', 'heetch'])), 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 // "applis": apps worth having for this trip. "lien" is the web address the app answers to, "app" its Android package
-// (the link then opens the app itself), "ios" its App Store page, used on an iPhone. Without "lien": the store page.
+// (the link then opens the app itself), "ios" its App Store page. Without "lien", the line itself opens the store page of this phone.
 function blocApplis(b, sans = sansApplis()) {
-  // "cle" names an app of APPLIS: its name, address and package come from there, so the file cannot get them wrong.
-  const l = (Array.isArray(b.applis) ? b.applis : []).map(a => a && Object.hasOwn(APPLIS, a.cle) ? { nom: APPLIS[a.cle][0], lien: APPLIS[a.cle][1], app: APPLIS[a.cle][2], ...a } : a).filter(a => a && typeof a.nom === 'string' && a.nom.trim()), vues = l.filter(a => aAppli(a.nom, sans)), n = l.length - vues.length;
-  const adresse = a => (IOS && a.ios) || a.lien || (a.app ? 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(a.app) : '');
-  return (vues.length ? `<ul class="list">${vues.map(a => item({ texte: a.nom, d: a.pour, lien: adresse(a), app: a.lien && !(IOS && a.ios) ? a.app : '' })).join('')}</ul>` : '')
+  // An app of APPLIS, given by "cle" or simply by its name, gets what the file leaves out: address, package, store page, category.
+  const l = (Array.isArray(b.applis) ? b.applis : []).filter(a => a && typeof a === 'object').map(a => { const k = Object.hasOwn(APPLIS, a.cle) ? a.cle : cleParNom(a.nom); return k ? { nom: APPLIS[k][0], lien: APPLIS[k][1], app: APPLIS[k][2], ios: storeIos(k), categorie: categorieDe(k), ...a } : a; })
+    .filter(a => typeof a.nom === 'string' && a.nom.trim()), vues = l.filter(a => aAppli(a.nom, sans)), n = l.length - vues.length;
+  const ligne = a => {
+    const store = boutique(a.app, a.ios), lien = a.lien || store;
+    return `<li class="tap"><a ${attrsLien({ lien, app: a.lien ? a.app : '' })}>${kk(typeof a.categorie === 'string' ? a.categorie : '')}${esc(a.nom)}${chev('↗')}</a>${dd(a.pour)}${store ? `<a class="store" href="${esc(store)}">${NOM_BOUTIQUE}</a>` : ''}</li>`;
+  };
+  return (vues.length ? `<ul class="list">${vues.map(ligne).join('')}</ul>` : '')
     + `<p class="foot" style="margin-top:8px">${n ? `${n} appli${n > 1 ? 's' : ''} masquée${n > 1 ? 's' : ''}, car absente${n > 1 ? 's' : ''} de ce téléphone. ` : ''}<a href="#" data-applis-choisir style="display:inline-block;padding:13px 0">Choisir mes applis</a></p>`;
 }
-console.assert(/Traduction/.test(blocApplis({ applis: [{ nom: 'Traduction', app: 'a.b' }, { nom: 'Plans' }, { pour: 'sans nom' }] }, [])) && /details\?id=a\.b/.test(blocApplis({ applis: [{ nom: 'T', app: 'a.b' }] }, []))
-  && /tricount\.com[^>]*data-app="com\.tribab[^>]*>Tricount/.test(blocApplis({ applis: [{ cle: 'tricount', pour: 'x' }] }, []))
+console.assert(/Traduction/.test(blocApplis({ applis: [{ nom: 'Traduction', app: 'a.b' }, { nom: 'Plans' }, { pour: 'sans nom' }] }, [])) && (IOS || /details\?id=a\.b/.test(blocApplis({ applis: [{ nom: 'T', app: 'a.b' }] }, [])))
+  && /tricount\.com[^>]*data-app="com\.tribab[^>]*>.*Tricount/.test(blocApplis({ applis: [{ cle: 'tricount', pour: 'x' }] }, []))
   && !/>Plans</.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])) && /1 appli masquée/.test(blocApplis({ applis: [{ nom: 'Plans' }, { nom: 'T' }] }, ['plans'])), 'applis : bloc et applis masquées');
 // The phone's voice for a language code: "fi" matches "fi-FI" (and Android's "fi_FI"), not "fil-PH".
 const voixPour = (code, voix) => { const c = code.toLowerCase(), n = v => v.lang.replace('_', '-').toLowerCase(); return voix.find(v => n(v) === c) || voix.find(v => n(v).startsWith(c + '-')) || null; };
@@ -1325,13 +1357,16 @@ try { const m = sessionStorage.getItem('toast'); sessionStorage.removeItem('toas
 
 // ---- "Choisir mes applis": the apps of this trip first, then every app the page knows ----
 function choisirApplis(cles = '') {
-  const noms = new Map(), sans = sansApplis(), trajet = cles.split(',').filter(k => Object.hasOwn(APPLIS, k)).map(k => APPLIS[k][0]);
-  (trajet.length ? trajet : [...(V?.onglets || []).flatMap(o => o.blocs).filter(b => b?.type === 'applis' && Array.isArray(b.applis)).flatMap(b => b.applis.map(a => a?.nom)), ...Object.values(APPLIS).map(a => a[0]).sort((x, y) => x.localeCompare(y, 'fr'))])
-    .forEach(n => typeof n === 'string' && n.trim() && !noms.has(cleAppli(n)) && noms.set(cleAppli(n), n.trim()));
+  const noms = new Map(), sans = sansApplis(), trajet = cles.split(',').filter(k => Object.hasOwn(APPLIS, k));
+  const ajoute = (nom, categorie, store) => { if (typeof nom === 'string' && nom.trim() && !noms.has(cleAppli(nom))) noms.set(cleAppli(nom), { nom: nom.trim(), categorie, store }); };
+  if (!trajet.length) (V?.onglets || []).flatMap(o => o.blocs).filter(b => b?.type === 'applis' && Array.isArray(b.applis)).flatMap(b => b.applis)
+    .forEach(a => { if (a && !Object.hasOwn(APPLIS, a.cle) && !cleParNom(a.nom)) ajoute(a.nom, 'Pour ce voyage', boutique(a.app, a.ios)); });
+  Object.entries(CATEGORIES).forEach(([c, ks]) => ks.forEach(k => { if (!trajet.length || trajet.includes(k)) ajoute(APPLIS[k][0], c, boutique(APPLIS[k][2], storeIos(k))); }));
+  const groupes = [...new Set([...noms.values()].map(a => a.categorie))];
   ouvrir('Mes applis', `<p>${trajet.length ? 'Ne gardez cochées que les applis que vous utilisez : les autres' : 'Décochez les applis que vous n\'avez pas sur ce téléphone : elles'} ne seront plus proposées, dans aucun voyage. Une page web ne peut pas lire la liste des applis installées, c'est donc à vous de l'indiquer.</p>
-    <ul class="list checks applis">${[...noms].map(([k, n]) => `<li><label class="check"><input type="checkbox" value="${esc(k)}"${sans.includes(k) ? '' : ' checked'}><span>${esc(n)}</span></label></li>`).join('')}</ul>`);
+    <div class="applis">${groupes.map(c => `<h3 style="margin:18px 16px 6px">${esc(c)}</h3><ul class="list checks">${[...noms].filter(([, a]) => a.categorie === c).map(([k, a]) => `<li><label class="check"><input type="checkbox" value="${esc(k)}"${sans.includes(k) ? '' : ' checked'}><span>${esc(a.nom)}</span></label>${a.store ? `<a class="store" href="${esc(a.store)}" target="_blank" rel="noopener" aria-label="${esc(a.nom)} sur ${NOM_BOUTIQUE}">${NOM_BOUTIQUE}</a>` : ''}</li>`).join('')}</ul>`).join('')}</div>`);
   let change = false;
-  sheet.querySelector('ul.applis').addEventListener('change', e => {
+  sheet.querySelector('.applis').addEventListener('change', e => {
     // Unticked here, plus what was unticked in other trips and is not listed in this one.
     store.set(SANS_KEY, JSON.stringify([...sans.filter(k => !noms.has(k)), ...[...e.currentTarget.querySelectorAll('input:not(:checked)')].map(i => i.value)]));
     change = true;
