@@ -229,7 +229,7 @@ défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
 - `champs` : `[{ "id", "label", "placeholder", "lignes", "brut", "haut" }]`, zones de saisie enregistrées sur le
   téléphone et copiées par les QR codes. `id` obligatoire et unique ; `lignes` est la hauteur (1 par défaut) ; `brut:
   true` désactive majuscule et correction automatiques (code Wi-Fi) ; `haut: true` supprime la marge du premier champ.
-- `carte` : `{ "lieu", "gps" }`, sur n'importe quel bloc : un aperçu Google Maps sous le bloc, cadré sur environ 5 km.
+- `carte` : `{ "lieu", "gps" }`, sur n'importe quel bloc : un aperçu Google Maps en haut du bloc, cadré sur environ 5 km.
   `lieu` est le texte cherché par Google (nom et adresse) et place l'épingle ; `gps` (`[latitude, longitude]`) règle le
   zoom selon la latitude, et place l'épingle s'il n'y a pas de `lieu`. Donnez les deux. L'aperçu demande du réseau.
 

@@ -6,7 +6,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 33, date: '2026-12-23T11:29:06+01:00' };
+const APP = { version: 34, date: '2026-12-23T11:40:34+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -288,7 +288,7 @@ const BLOCS = {
 };
 // A block: optional title, the block itself, optional footnote. "pliable" makes it fold once the trip has started
 // and counts its unticked boxes on the home screen (the "before you leave" list).
-// "carte" on any block: a Google Maps preview under it, about 5 km wide. Google only takes whole zoom levels, and what
+// "carte" on any block: a Google Maps preview at its top, about 5 km wide. Google only takes whole zoom levels, and what
 // a level shows depends on the latitude and on the width of the screen, so "gps" sets the level (13 without it).
 const gpsOk = g => Array.isArray(g) && g.length === 2 && g.every(Number.isFinite) && Math.abs(g[0]) <= 90 && Math.abs(g[1]) <= 180;
 const zoomCarte = (lat, largeur, km = 5) => Math.max(3, Math.min(18, Math.round(Math.log2(156543.03 * Math.cos(lat * Math.PI / 180) * largeur / (km * 1000)))));
@@ -300,7 +300,7 @@ function apercu(c) {
   return `<div class="card plan"><iframe title="${esc('Carte : ' + (lieu || g.join(', ')))}" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=${encodeURIComponent(lieu || g.join(','))}&z=${z}&output=embed"></iframe></div>`;
 }
 function bloc(b) {
-  const corps = (Object.hasOwn(BLOCS, b.type) ? BLOCS[b.type] : BLOCS.texte)(b) + apercu(b.carte), pied = b.pied ? `<p class="foot">${esc(b.pied)}</p>` : '';
+  const corps = apercu(b.carte) + (Object.hasOwn(BLOCS, b.type) ? BLOCS[b.type] : BLOCS.texte)(b), pied = b.pied ? `<p class="foot">${esc(b.pied)}</p>` : '';
   if (b.pliable) return `<section${id(b)} data-avant><details open><summary><h2>${esc(b.titre)}</h2></summary>${corps}${pied}</details></section>`;
   return `<section${id(b)}>${b.titre ? `<h2>${esc(b.titre)}</h2>` : ''}${corps}${pied}</section>`;
 }
