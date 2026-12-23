@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 39, date: '2026-12-23T16:59:03+01:00' };
+const APP = { version: 40, date: '2026-12-23T17:14:15+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -237,13 +237,16 @@ function attrsLien(x) {
   return `href="${esc(href)}"${/^[a-z]\w*(\.\w+)+$/i.test(x.app) ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
 }
 const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>${x.alarme ? `<p class="d">${NOTE_ALARME}</p>` : ''}`).join('');
+// A list line may also carry a live clock ("fuseau": a time zone) and a currency converter ("monnaie"), so the practical
+// facts of a trip (emergency numbers, time, money) sit together in one list.
 function item(it) {
   const corps = kk(it.k) + esc(it.texte ?? it.tel ?? '');
+  const vivant = (typeof it.fuseau === 'string' ? `<span class="d horloge" data-fuseau="${esc(it.fuseau)}"></span>` : '') + (it.monnaie ? convertisseur(it.monnaie) : '');
   if (it.lien || it.tel || it.alarme || it.qr) {
     const c = it.k ? '' : chev(/^#/.test(it.lien || '#') || it.alarme || it.fenetre ? '›' : '↗');
-    return `<li class="tap"${id(it)}><a ${attrsLien(it)}>${corps}${c}</a>${dd(it.d || (it.alarme && NOTE_ALARME))}${champs(it.champs)}</li>`;
+    return `<li class="tap"${id(it)}><a ${attrsLien(it)}>${corps}${c}</a>${vivant}${dd(it.d || (it.alarme && NOTE_ALARME))}${champs(it.champs)}</li>`;
   }
-  return `<li${id(it)}>${corps}${dd(it.d)}${champs(it.champs)}</li>`;
+  return `<li${id(it)}>${corps}${vivant}${dd(it.d)}${champs(it.champs)}</li>`;
 }
 // A page cannot read which apps a phone has: the user unticks the ones they do not have ("Choisir mes applis"), once
 // per phone for all trips. Those are no longer offered, in the "applis" blocks and under the journeys.
@@ -321,19 +324,19 @@ function blocPhrases(b) {
   return `<ul class="list">${l.map(p => `<li class="tap"><a href="#" data-phrase="${esc(p.local)}" data-fr="${esc(p.fr)}" data-dit="${esc(p.dit || '')}"${code ? ` lang="${code}"` : ''}><span class="k" lang="fr">${esc(p.fr)}</span>${esc(p.local)}</a>${dd(p.dit)}</li>`).join('')}</ul>`
     + (code ? `<div class="card" style="margin-top:8px">${liens([{ texte: 'Traduire autre chose' + (typeof b.langue === 'string' ? ' en ' + b.langue : ''), lien: `https://translate.google.com/?sl=fr&tl=${code}&op=translate`, app: 'com.google.android.apps.translate' }])}<p class="d">Avant de partir, téléchargez cette langue dans l'appli de traduction pour qu'elle marche sans réseau.</p></div>` : '');
 }
-// "monnaie": a two-way converter. The rate comes from the file ("taux"), then from the network when there is some (see below).
+// "monnaie" on a list line: a two-way converter. The rate comes from the file ("taux"), then from the network when there is some (see below).
 const DEVISE = /^[A-Z]{3}$/, nombre = t => parseFloat(String(t).replace(/\s/g, '').replace(',', '.'));
 console.assert(nombre('1 234,5') === 1234.5 && nombre('12.5') === 12.5 && Number.isNaN(nombre('')), 'monnaie : lecture d\'un montant');
-function blocMonnaie(b) {
-  const de = DEVISE.test(b.base) ? b.base : 'EUR', vers = DEVISE.test(b.devise) ? b.devise : '';
-  if (!vers || vers === de) return carte(b, lignes(b.lignes));
+const convertisseur = m => {
+  const de = DEVISE.test(m?.base) ? m.base : 'EUR', vers = DEVISE.test(m?.devise) ? m.devise : '';
+  if (!vers || vers === de) return '';
   const champ = (d, sens) => `<label class="note" style="flex:1;margin-top:0">Montant en ${d}<input inputmode="decimal" autocomplete="off" data-monnaie="${sens}"></label>`;
-  return carte(b, `<div class="monnaie" data-de="${de}" data-vers="${vers}" data-taux="${+b.taux > 0 ? +b.taux : ''}"><div class="move">${champ(vers, 'vers')}${champ(de, 'de')}</div><p class="d taux" aria-live="polite"></p></div>` + lignes(b.lignes));
-}
+  return `<div class="monnaie" data-de="${de}" data-vers="${vers}" data-taux="${+m.taux > 0 ? +m.taux : ''}"><div class="move">${champ(vers, 'vers')}${champ(de, 'de')}</div><p class="d taux" aria-live="polite"></p></div>`;
+};
+console.assert(/data-vers="USD" data-taux="1.07"/.test(convertisseur({ devise: 'USD', taux: 1.07 })) && convertisseur({ devise: 'EUR' }) === '' && convertisseur({ devise: 'dollars' }) === '', 'monnaie : convertisseur');
 const BLOCS = {
   applis: blocApplis,
   phrases: blocPhrases,
-  monnaie: blocMonnaie,
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   // "groupes" splits one checklist into titled parts (a packing list by category).
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
@@ -546,16 +549,21 @@ function decalage(tz, now = new Date()) {
   return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())) / 60000);
 }
 console.assert(decalage('UTC') === new Date().getTimezoneOffset(), 'heure : décalage');
+// The time in a zone, said from where the phone is. Once there (the phone is on that zone's time), the useful hour
+// is the one at home: "fuseauDepart".
+function direHeure(tz, now = new Date()) {
+  const dm = decalage(tz, now), h = Math.abs(dm) / 60;
+  const hm = z => new Intl.DateTimeFormat('fr-FR', { timeZone: z, hour: 'numeric', minute: '2-digit' }).format(now).replace(':', ' h ');
+  if (dm === 0 && V.fuseauDepart && decalage(V.fuseauDepart, now) !== 0) return `Ici, il est ${hm(tz)}. À la maison, il est ${hm(V.fuseauDepart)}.`;
+  return `Là-bas, il est ${hm(tz)}, ` + (dm === 0 ? 'la même heure qu\'ici.' : `${String(h).replace('.', ',')} heure${h > 1 ? 's' : ''} de ${dm > 0 ? 'plus' : 'moins'} qu'ici.`);
+}
 function tick() {
+  // An unknown zone in a list line hides that clock instead of stopping the page.
+  document.querySelectorAll('.horloge').forEach(el => { try { el.textContent = direHeure(el.dataset.fuseau); } catch { el.hidden = true; } });
   const el = $('#clock');
   if (!el) return;
   if (!V.fuseau) { el.hidden = true; return; }
-  const now = new Date(), dm = decalage(V.fuseau, now), h = Math.abs(dm) / 60;
-  const hm = tz => new Intl.DateTimeFormat('fr-FR', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(now).replace(':', ' h ');
-  const heure = hm(V.fuseau);
-  // Once there (the phone is on the trip's time), the useful hour is the one at home: "fuseauDepart".
-  if (dm === 0 && V.fuseauDepart && decalage(V.fuseauDepart, now) !== 0) { el.textContent = `Ici, il est ${heure}. À la maison, il est ${hm(V.fuseauDepart)}.`; return; }
-  el.textContent = `Là-bas, il est ${heure}, ` + (dm === 0 ? 'la même heure qu\'ici.' : `${String(h).replace('.', ',')} heure${h > 1 ? 's' : ''} de ${dm > 0 ? 'plus' : 'moins'} qu'ici.`);
+  el.textContent = direHeure(V.fuseau);
 }
 
 // ---- Programme: editable titles and texts, start/end times, swapping days ----
