@@ -1,6 +1,7 @@
 'use strict';
 // A generic trip notebook: the page holds no trip at all. Everything (dates, legs, stays, programme, contacts,
-// photos) comes from a trip file in JSON, imported once per phone and kept in localStorage.
+// photos) comes from a trip file in JSON, imported once per phone and kept in IndexedDB (see depart.js); the notes
+// and ticks typed on the phone stay in localStorage.
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   // false when the phone refuses to keep it (storage full or blocked). "muet": a cache or a caller that reports it itself.
@@ -17,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 36, date: '2026-12-23T16:18:58+01:00' };
+const APP = { version: 37, date: '2026-12-23T16:24:59+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -40,7 +41,7 @@ function secours() {
   d.textContent = 'Ce voyage ne s\'affiche pas correctement : son fichier a un défaut. ';
   b.type = 'button'; b.textContent = id === null ? 'Recharger' : 'Supprimer ce voyage';
   b.style.cssText = 'display:block;margin-top:10px;min-height:44px;padding:0 16px;border:0;border-radius:12px;font:inherit;color:#d70015;background:#fff';
-  b.onclick = () => { if (id !== null) { supprimerVoyage(id); localStorage.removeItem(ACTIF_KEY); } location.hash = ''; location.reload(); };
+  b.onclick = async () => { if (id !== null) { await supprimerVoyage(id); localStorage.removeItem(ACTIF_KEY); } location.hash = ''; location.reload(); };
   d.append(b); document.body.prepend(d);
 }
 addEventListener('error', secours);
@@ -128,7 +129,7 @@ function lireFichier(texte) {
   if (texte.length > TAILLE_MAX) throw new Error('Fichier trop gros pour un voyage.');
   const o = JSON.parse(texte);
   if (!o || typeof o.miseAJour !== 'string') return controler(lireVoyage(texte));
-  const brut = store.get(VOYAGE + o.miseAJour);
+  const brut = texteVoyage(o.miseAJour);
   // Entries only (nothing of the trip changes): the trip already here is kept as it is, without a new check.
   if (brut && !o.racine && !['remplacer', 'supprimer', 'ajouter'].some(k => o[k]?.length)) return lireVoyage(brut);
   if (!brut && !o.racine?.titre) throw new Error(`cette mise à jour concerne le voyage « ${o.miseAJour} », qui n'est pas sur ce téléphone. Importez d'abord le voyage entier.`);
@@ -146,23 +147,41 @@ const prefixe = id => 'carnet:' + encodeURIComponent(id) + ':';        // entrie
 const cache = id => 'carnet-cache:' + encodeURIComponent(id) + ':';    // last forecast, map framing; not copied
 console.assert(!prefixe('a:b').startsWith(prefixe('a')), 'voyages : les saisies de deux voyages ne se mélangent pas');
 const cles = debut => { try { return Object.keys(localStorage).filter(k => k.startsWith(debut)); } catch { return []; } };
+// Trip files: in memory (id → text of the file), read from IndexedDB by depart.js before this script. Without a usable
+// IndexedDB (or with an older page that has no depart.js), they stay in localStorage as before.
+const DEPOT = window.CARNET || { db: null, voyages: new Map(cles(VOYAGE).map(k => [k.slice(VOYAGE.length), store.get(k)])) };
+// depart.js has copied the trips of earlier versions into IndexedDB: their originals can go.
+if (DEPOT.db) cles(VOYAGE).forEach(k => DEPOT.voyages.has(k.slice(VOYAGE.length)) && localStorage.removeItem(k));
+const texteVoyage = id => DEPOT.voyages.get(id) ?? null;
+// Resolves once the trip is really kept; if the phone refuses, what was there is untouched.
+async function ecrireVoyage(id, texte) {
+  if (!DEPOT.db) { if (!store.set(VOYAGE + id, texte, true)) throw new Error(PLEIN); }
+  else try {
+    const tx = DEPOT.db.transaction('voyages', 'readwrite');
+    tx.objectStore('voyages').put(texte, id);
+    await DEPOT.fini(tx);
+  } catch { throw new Error(PLEIN); }
+  DEPOT.voyages.set(id, texte);
+}
 try {
   // Earlier versions kept a single trip ("carnet-voyage", entries under "carnet:"): move it to the per-trip keys.
   const ancien = store.get('carnet-voyage');
   if (ancien !== null) {
     const id = idVoyage(lireVoyage(ancien));
     cles('carnet:').forEach(k => { store.set(prefixe(id) + k.slice(7), localStorage.getItem(k)); localStorage.removeItem(k); });
-    store.set(VOYAGE + id, ancien); store.set(ACTIF_KEY, id);
+    store.set(VOYAGE + id, ancien); DEPOT.voyages.set(id, ancien); store.set(ACTIF_KEY, id);   // depart.js moves it to IndexedDB at the next start
     ['carnet-voyage', 'carnet-cache:ciel', 'carnet-cache:carte'].forEach(k => localStorage.removeItem(k));
   }
 } catch {}
 function voyages() {
   const l = [];
-  cles(VOYAGE).forEach(k => { try { l.push(lireVoyage(localStorage.getItem(k))); } catch {} });
+  DEPOT.voyages.forEach(t => { try { l.push(lireVoyage(t)); } catch {} });
   return l.sort((a, b) => a.debut < b.debut ? -1 : 1);
 }
-function supprimerVoyage(id) {
+async function supprimerVoyage(id) {
+  DEPOT.voyages.delete(id);
   [VOYAGE + id, ...cles(prefixe(id)), ...cles(cache(id))].forEach(k => localStorage.removeItem(k));
+  if (DEPOT.db) try { const tx = DEPOT.db.transaction('voyages', 'readwrite'); tx.objectStore('voyages').delete(id); await DEPOT.fini(tx); } catch {}
 }
 // The trip on screen: the one last chosen, else the earliest.
 const V = voyages().find(v => idVoyage(v) === store.get(ACTIF_KEY)) || voyages()[0] || null;
@@ -912,15 +931,15 @@ const lireMorceau = t => { const m = /^CV2:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t); r
 console.assert((m => m.lot === 'AB1' && m.i === 2 && m.n === 3 && m.data === 'XY:Z')(lireMorceau('CV2:AB1:2/3:XY:Z')) && lireMorceau('autre') === null && lireMorceau('CV2:A:1/99999999:X') === null, 'QR : lecture d\'un morceau');
 async function recevoir(pieces) {
   const o = JSON.parse(new TextDecoder().decode(await pipe(b45.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
-  const v = lireFichier(JSON.stringify(o.voyage)), premier = !cles(VOYAGE).length;
+  const v = lireFichier(JSON.stringify(o.voyage)), premier = !DEPOT.voyages.size;
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
   // Photos come without their images (see sansImages): keep the ones already on this phone.
-  const avant = JSON.parse(store.get(VOYAGE + id) || 'null');
+  const avant = JSON.parse(texteVoyage(id) || 'null');
   if (Array.isArray(avant?.photos) && Array.isArray(v.photos) && v.photos.every(p => !p?.src)) v.photos = avant.photos;
   // A whole trip replaces the one here with its entries; a partial one only adds to it.
   // The trip is written first: if the phone refuses it, what was here is untouched.
-  if (!store.set(VOYAGE + id, JSON.stringify(v), true)) throw new Error(PLEIN);
+  await ecrireVoyage(id, JSON.stringify(v));
   if (typeof o.voyage.miseAJour !== 'string') [...cles(prefixe(id)), ...cles(cache(id))].forEach(k => localStorage.removeItem(k));
   Object.entries(o.saisies).forEach(([k, val]) => typeof val === 'string' && store.set(prefixe(id) + k, val));
   store.set(ACTIF_KEY, id);
@@ -1047,10 +1066,10 @@ function toast(m) {
   setTimeout(() => t.remove(), Math.max(4000, m.length * 60));
 }
 async function installer(texte) {
-  const v = lireFichier(texte), premier = !cles(VOYAGE).length;
+  const v = lireFichier(texte), premier = !DEPOT.voyages.size;
   // A trip already here (same id) is updated and keeps its entries; any other is added. Either way it is shown.
   const id = idVoyage(v);
-  if (!store.set(VOYAGE + id, JSON.stringify(v), true)) throw new Error(PLEIN);
+  await ecrireVoyage(id, JSON.stringify(v));
   store.set(ACTIF_KEY, id);
   localStorage.removeItem(cache(id) + 'ciel');
   charge(v, premier);
@@ -1120,10 +1139,10 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (a.dataset.voyage !== idVoyage(V)) afficher(a.dataset.voyage);
 });
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const b = e.target.closest('[data-supprimer]'), id = b?.dataset.supprimer, v = b && voyages().find(x => idVoyage(x) === id);
   if (!v || !confirm(`Supprimer « ${v.titre} » de ce téléphone, avec ses notes et ses cases cochées ? Exportez-le d'abord si vous voulez le garder.`)) return;
-  supprimerVoyage(id);
+  await supprimerVoyage(id);
   if (id === idVoyage(V)) localStorage.removeItem(ACTIF_KEY);
   afficher();
 });

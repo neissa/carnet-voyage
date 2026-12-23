@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
 const app = lire('app.js'), sw = lire('sw.js');
 
-new Function(app);   // syntax only: the script needs a browser to run
+new Function(app); new Function(lire('depart.js'));   // syntax only: the script needs a browser to run
 
 // The release number is written in three places.
 const v = +app.match(/const APP = \{ version: (\d+)/)[1];

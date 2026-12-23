@@ -26,12 +26,13 @@ et un prompt prêt à copier pour le faire produire par un assistant IA à parti
 
 ## Limites
 
-- La mémoire accordée par le navigateur est d'environ 5 Mo par téléphone. L'appli prévient quand elle est pleine.
+- Les fichiers de voyage sont gardés dans la grande mémoire du navigateur (IndexedDB), les notes et cases cochées
+  dans la petite (environ 5 Mo). L'appli prévient si un enregistrement échoue.
 - La météo, les aperçus de carte et les liens ont besoin du réseau.
 
 ## Développement
 
-Pas de dépendance à installer ni d'étape de construction : `index.html`, `app.js` et `sw.js` sont servis tels quels.
+Pas de dépendance à installer ni d'étape de construction : `index.html`, `depart.js`, `app.js` et `sw.js` sont servis tels quels.
 Avant de publier, changer le numéro de version aux trois endroits (`app.js`, `version.json`, `sw.js`), puis :
 
 ```
