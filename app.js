@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 40, date: '2026-12-23T17:14:15+01:00' };
+const APP = { version: 41, date: '2026-12-23T17:18:31+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -300,12 +300,13 @@ function applis(b, sans = sansApplis()) {
     : !Object.hasOwn(PAR_MODE, mode) ? [] : [...new Set([...Object.keys(APPLIS).filter(nomme), ...PAR_MODE[mode]])].sort((x, y) => nomme(y) - nomme(x));
   const l = tous.filter(k => aAppli(APPLIS[k][0], sans));
   const n = voyageurs().n, van = (mode === 'vtc' || mode === 'taxi') && n >= VAN ? ` · ${n} voyageurs : commander un van` : '';
-  return l.length ? `<p class="d">Applis : ${l.map(k => { const pre = k === 'uber' && uber(b); return `<a ${attrsLien({ lien: pre || APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`; }).join(' · ')}${van}</p>` : '';
+  // "Choisir" lists only this journey's candidates: one or two ticks settle every journey of that kind, in all trips.
+  return tous.length ? `<p class="d">Applis : ${l.length ? '' : 'aucune retenue'}${l.map(k => { const pre = k === 'uber' && uber(b); return `<a ${attrsLien({ lien: pre || APPLIS[k][1], app: APPLIS[k][2] })}>${esc(APPLIS[k][0])}</a>`; }).join(' · ')}${van} · <a href="#" data-applis-choisir="${esc(tous.join(','))}">Choisir</a></p>` : '';
 }
 console.assert(/OUIGO.*SNCF Connect.*Trainline.*Google Wallet/.test(applis({ k: 'Train · OUIGO 7660' }, [])) && /^<p class="d">Applis : <a [^>]*>Delta<\/a> · <a [^>]*>Google Wallet/.test(applis({ k: 'Vol · Delta DL221' }, []))
   && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' }, [])) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
   && uber({ de: { gps: [48.7, 2.2], lieu: 'A' }, a: { gps: [48.8, 2.3] } }).startsWith('https://m.uber.com/looking?pickup=%7B%22latitude%22%3A48.7') && uber({ de: { gps: ['x', 2] }, a: { gps: [1, 2] } }) === ''
-  && applis({ k: 'Navette' }, []) === '' && /Uber/.test(applis({ mode: 'vtc' }, [])) && applis({ k: 'Train', applis: [] }, []) === '' && !/Uber/.test(applis({ mode: 'vtc' }, ['uber'])) && /Bolt/.test(applis({ mode: 'vtc' }, ['uber'])), 'applis : choix selon le transport');
+  && applis({ k: 'Navette' }, []) === '' && /Uber/.test(applis({ mode: 'vtc' }, [])) && applis({ k: 'Train', applis: [] }, []) === '' && !/Uber/.test(applis({ mode: 'vtc' }, ['uber'])) && /Bolt/.test(applis({ mode: 'vtc' }, ['uber'])) && /aucune retenue.*data-applis-choisir="freenow,uber,bolt,heetch"/.test(applis({ mode: 'vtc' }, ['freenow', 'uber', 'bolt', 'heetch'])), 'applis : choix selon le transport');
 const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
 // "applis": apps worth having for this trip. "lien" is the web address the app answers to, "app" its Android package
 // (the link then opens the app itself), "ios" its App Store page, used on an iPhone. Without "lien": the store page.
@@ -1267,11 +1268,11 @@ pret = true;
 try { const m = sessionStorage.getItem('toast'); sessionStorage.removeItem('toast'); if (m) toast(m); } catch {}
 
 // ---- "Choisir mes applis": the apps of this trip first, then every transport app the page knows ----
-function choisirApplis() {
-  const noms = new Map(), sans = sansApplis();
-  [...(V?.onglets || []).flatMap(o => o.blocs).filter(b => b?.type === 'applis' && Array.isArray(b.applis)).flatMap(b => b.applis.map(a => a?.nom)), ...Object.values(APPLIS).map(a => a[0]).sort((x, y) => x.localeCompare(y, 'fr'))]
+function choisirApplis(cles = '') {
+  const noms = new Map(), sans = sansApplis(), trajet = cles.split(',').filter(k => Object.hasOwn(APPLIS, k)).map(k => APPLIS[k][0]);
+  (trajet.length ? trajet : [...(V?.onglets || []).flatMap(o => o.blocs).filter(b => b?.type === 'applis' && Array.isArray(b.applis)).flatMap(b => b.applis.map(a => a?.nom)), ...Object.values(APPLIS).map(a => a[0]).sort((x, y) => x.localeCompare(y, 'fr'))])
     .forEach(n => typeof n === 'string' && n.trim() && !noms.has(cleAppli(n)) && noms.set(cleAppli(n), n.trim()));
-  ouvrir('Mes applis', `<p>Décochez les applis que vous n'avez pas sur ce téléphone : elles ne seront plus proposées, dans aucun voyage. Une page web ne peut pas lire la liste des applis installées, c'est donc à vous de l'indiquer.</p>
+  ouvrir('Mes applis', `<p>${trajet.length ? 'Ne gardez cochées que les applis que vous utilisez pour ce type de trajet : les autres' : 'Décochez les applis que vous n\'avez pas sur ce téléphone : elles'} ne seront plus proposées, dans aucun voyage. Une page web ne peut pas lire la liste des applis installées, c'est donc à vous de l'indiquer.</p>
     <ul class="list checks applis">${[...noms].map(([k, n]) => `<li><label class="check"><input type="checkbox" value="${esc(k)}"${sans.includes(k) ? '' : ' checked'}><span>${esc(n)}</span></label></li>`).join('')}</ul>`);
   let change = false;
   sheet.querySelector('ul.applis').addEventListener('change', e => {
@@ -1282,7 +1283,8 @@ function choisirApplis() {
   sheet.addEventListener('close', () => { if (change) location.reload(); }, { once: true });
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-applis-choisir], #applis-choisir')) { e.preventDefault(); return choisirApplis(); }
+  const c = e.target.closest('[data-applis-choisir], #applis-choisir');
+  if (c) { e.preventDefault(); return choisirApplis(c.dataset.applisChoisir || ''); }
   const p = e.target.closest('[data-phrase]');
   if (!p) return;
   e.preventDefault();

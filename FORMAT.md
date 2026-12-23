@@ -281,7 +281,8 @@ Règles pour bien le remplir :
 
 **Ce que fait la page.** Une page web ne peut pas lire les applis installées sur un téléphone. Sous le bloc, le lien
 « Choisir mes applis » ouvre la liste des applis du voyage et des applis de transport : l'utilisateur décoche celles
-qu'il n'a pas, une fois par téléphone, pour tous ses voyages. Elles ne sont alors plus proposées, ni dans ce bloc ni
+qu'il n'a pas, une fois par téléphone, pour tous ses voyages. Sous chaque trajet, un lien « Choisir » fait de même pour
+les seules applis de ce mode de transport (on n'a en général qu'une ou deux applis de train). Elles ne sont alors plus proposées, ni dans ce bloc ni
 sous les trajets. Vous n'avez rien à prévoir pour cela, et vous ne pouvez pas savoir à l'avance ce que le téléphone
 contient : si l'utilisateur vous dit quelles applis il utilise, ne mettez que celles-là.
 
