@@ -139,7 +139,7 @@ avec son `icone`, en haut à gauche de chaque page.
 | `id` | oui | Voir « Identifiants ». Le lien `#id` ouvre l'onglet. |
 | `titre` | oui | Un mot court, affiché dans la barre et en titre de l'onglet. |
 | `blocs` | oui | Liste de blocs (peut être vide). |
-| `icone` | non | `maison`, `calendrier`, `train`, `lit`, `montagne`, `valise`, `carte`, `plage` ou `info` (par défaut). |
+| `icone` | non | `maison`, `calendrier`, `train`, `avion`, `voiture`, `bus`, `aller`, `retour`, `lit`, `montagne`, `valise`, `carte`, `plage` ou `info` (par défaut). |
 | `sous` | non | Paragraphe d'introduction sous le titre. |
 | `avantDepartSeulement` | non | `true` : l'onglet disparaît une fois parti (la valise, par exemple). |
 
@@ -158,6 +158,7 @@ Chaque bloc a un `type` et peut avoir :
 | `id` | Pour y faire un lien (`#id`). |
 | `titre` | Titre de section au-dessus du bloc. |
 | `pied` | Note en petit sous le bloc. |
+| `icone` | Petite icône devant le `titre` du bloc, parmi celles des onglets. Dans l'onglet des trajets, donnez-en une à chaque titre : `aller` et `retour` pour les frises, `calendrier` pour un titre qui est une date, `voiture` pour une location, `valise` pour les bagages. Un nom inconnu n'affiche rien. |
 | `pliable` | `true` : le bloc est ouvert avant le départ et replié ensuite (liste « Avant le départ », valise). Exige un `titre`. L'accueil compte les cases non cochées du **premier** bloc pliable du fichier. |
 
 ### `liste` : lignes d'informations
@@ -215,7 +216,7 @@ Billets, tous deux facultatifs :
   exige un autre code que celui du billet, et la page fait la conversion. Pour une compagnie qu'elle ne sait pas
   convertir, seul Flightradar24 est proposé. Le suivi montre le vol du jour : il n'est utile qu'à l'approche du départ.
   Numéro absent des documents : écrivez « Numéro de vol à confirmer » dans `lignes`, n'en devinez pas un.
-- `mode` : `train`, `avion`, `vtc`, `taxi`, `bus` ou `voiture` (location). La page ajoute alors une ligne « Applis » avec les applis utiles
+- `mode` : `train`, `avion`, `vtc`, `taxi`, `bus` ou `voiture` (location). La page met l'icône de ce transport devant `k`, et ajoute une ligne « Applis » avec les applis utiles
   (train : SNCF Connect, OUIGO, Trainline, Google Wallet ; avion : la compagnie citée, Google Wallet et le suivi du vol ; vtc : FREENOW, Uber, Bolt,
   Heetch ; taxi : FREENOW, G7, Uber ; bus : FlixBus, BlaBlaCar, Google Wallet ; voiture : Turo, DiscoverCars). `voiture` s'indique toujours à la main. Sans `mode`, il est deviné d'après les mots de `k`,
   `titre` et `lignes` (« Train · OUIGO 7660 », « Vol · Delta DL221 », « VTC »). Une appli nommée dans ces mots passe en tête.
@@ -278,6 +279,13 @@ Au plus **une** par voyage. Une page web affichée en grand dans un cadre qu'on 
 `{ "type": "carte-zoom", "k", "src", "largeur", "hauteur", "centre", "alt", "texte", "liens" }` : `src` en
 `https://` (la page doit accepter d'être intégrée), `largeur` et `hauteur` en pixels à taille réelle (1800 × 1100 par
 défaut), `centre` `[x, y]` le point à montrer à la première ouverture.
+
+`"adaptee": true` : la page est déjà faite pour un téléphone (une carte qu'on déplace avec les doigts). Elle est alors
+affichée telle quelle, sans boutons + et − ; `largeur`, `hauteur` et `centre` ne servent pas. Ajoutez dans `liens` un lien
+vers la même page, pour l'ouvrir en plein écran.
+
+Dans tout `liens`, une entrée `{ "texte", "app", "ios" }` sans `lien` ouvre la page de l'appli dans la boutique du
+téléphone (`app` : paquet Android, `ios` : adresse App Store).
 
 ### `applis` : les applis utiles pour ce voyage
 

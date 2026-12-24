@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 45, date: '2026-12-23T20:29:29+01:00' };
+const APP = { version: 46, date: '2026-12-24T11:56:15+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -214,6 +214,11 @@ const ICONES = {
   plage: '<circle cx="17" cy="6" r="2.5"/><path d="M3 20h18M5 20c2-3 5-4 8-4s5 1 6 4M9 16l3-9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   plus: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  avion: '<path d="M10.5 3.5a1.5 1.5 0 0 1 3 0V9l7.5 4.5v2l-7.5-2.3V18l2.5 1.8V21L12 20l-4 1v-1.2L10.5 18v-4.8L3 15.5v-2L10.5 9z"/>',
+  voiture: '<path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11M4 11h16a1 1 0 0 1 1 1v5H3v-5a1 1 0 0 1 1-1zM6 17v2M18 17v2M7 14h.01M17 14h.01"/>',
+  bus: '<rect x="4.5" y="3.5" width="15" height="14" rx="2.5"/><path d="M4.5 11h15M8 17.5V20M16 17.5V20M8 14.2h.01M16 14.2h.01"/>',
+  aller: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  retour: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
   reglages: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
 const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${Object.hasOwn(ICONES, n) ? ICONES[n] : ICONES.info}</svg>`;
@@ -233,8 +238,8 @@ const alarme = ({ h, m = 0, message = '', jour } = {}) => {
 };
 const NOTE_ALARME = 'Ajoute un rappel à l\'agenda. Le réveil lui-même se règle à la main dans l\'appli Horloge.';
 function attrsLien(x) {
-  const href = x.qr ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : lienSur(x.lien);
-  return `href="${esc(href)}"${/^[a-z]\w*(\.\w+)+$/i.test(x.app) ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
+  const href = x.qr ? '#' : x.alarme ? alarme(x.alarme) : x.tel ? 'tel:' + String(x.tel).replace(/[^+\d]/g, '') : x.lien || !x.app ? lienSur(x.lien) : boutique(x.app, x.ios) || '#';   // "app" alone: the app's page in this phone's store
+  return `href="${esc(href)}"${x.lien && /^[a-z]\w*(\.\w+)+$/i.test(x.app) ? ` data-app="${esc(x.app)}"` : ''}${x.fenetre ? ` data-sheet="${esc(x.fenetre)}"` : ''}${x.qr ? ` data-qr="${esc(x.qr)}"` : ''}`;
 }
 const liens = (l = []) => l.map(x => `<p><a ${attrsLien(x)}>${esc(x.texte)}</a></p>${x.alarme ? `<p class="d">${NOTE_ALARME}</p>` : ''}`).join('');
 // A list line may also carry a live clock ("fuseau": a time zone) and a currency converter ("monnaie"), so the practical
@@ -343,9 +348,13 @@ function uber(b) {
   const d = p(b.de), a = p(b.a);
   return d && a ? `https://m.uber.com/looking?pickup=${d}&drop[0]=${a}` : '';
 }
+const motsDe = b => [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
+const modeDe = (b, mots = motsDe(b)) => b.mode || (b.vol ? 'avion' : /\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch|freenow)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
+// The journey's icon, in the colour its kind has on the timeline.
+const ICONE_MODE = { train: 'train', avion: 'avion', vtc: 'voiture', taxi: 'voiture', voiture: 'voiture', bus: 'bus' };
+const iconeMode = b => { const m = modeDe(b); return Object.hasOwn(ICONE_MODE, m) ? svg(ICONE_MODE[m]).replace('<svg ', `<svg style="color:${COLORS[m]}" `) : ''; };
 function applis(b, sans = sansApplis()) {
-  const mots = [b.k, b.titre, ...(Array.isArray(b.lignes) ? b.lignes : []).map(l => typeof l === 'string' ? l : l?.d)].join(' ').toLowerCase();
-  const mode = b.mode || (b.vol ? 'avion' : /\b(train|tgv|ouigo|inoui|ter|intercités|eurostar)\b/.test(mots) ? 'train' : /\b(vol|avion)\b/.test(mots) ? 'avion' : /\b(vtc|uber|bolt|heetch|freenow)\b/.test(mots) ? 'vtc' : /\btaxi\b/.test(mots) ? 'taxi' : /\b(bus|autocar)\b/.test(mots) ? 'bus' : '');
+  const mots = motsDe(b), mode = modeDe(b, mots);
   const nomme = k => mots.includes(APPLIS[k][0].toLowerCase());
   const vol = mode === 'avion' ? numeroVol(b) : null, suivi = k => vol && Object.hasOwn(SUIVI, k) ? SUIVI[k](vol) : '';
   const candidats = Array.isArray(b.applis) ? b.applis.filter(k => Object.hasOwn(APPLIS, k))
@@ -363,7 +372,7 @@ console.assert(/OUIGO.*SNCF Connect.*Trainline.*(Google|Apple) Wallet/.test(appl
   && /^<p class="d">Applis : <a [^>]*>FREENOW/.test(applis({ k: 'VTC van' }, [])) && voyageurs({ voyageurs: ['A', { nom: 'B' }] }).n === 2 && voyageurs({ voyageurs: '5' }).n === 5 && voyageurs({}).n === 0
   && uber({ de: { gps: [48.7, 2.2], lieu: 'A' }, a: { gps: [48.8, 2.3] } }).startsWith('https://m.uber.com/looking?pickup=%7B%22latitude%22%3A48.7') && uber({ de: { gps: ['x', 2] }, a: { gps: [1, 2] } }) === ''
   && applis({ k: 'Navette' }, []) === '' && /Uber/.test(applis({ mode: 'vtc' }, [])) && applis({ k: 'Train', applis: [] }, []) === '' && !/Uber/.test(applis({ mode: 'vtc' }, ['uber'])) && /Bolt/.test(applis({ mode: 'vtc' }, ['uber'])) && /aucune retenue.*data-applis-choisir="freenow,uber,bolt,heetch"/.test(applis({ mode: 'vtc' }, ['freenow', 'uber', 'bolt', 'heetch'])), 'applis : choix selon le transport');
-const carte = (b, inner) => `<div class="card">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}${inner}</div>`;
+const carte = (b, inner, icone = '') => `<div class="card">${b.k ? `<p class="k">${icone}${esc(b.k)}</p>` : ''}${inner}</div>`;
 // "applis": apps worth having for this trip. "lien" is the web address the app answers to, "app" its Android package
 // (the link then opens the app itself), "ios" its App Store page. Without "lien", the line itself opens the store page of this phone.
 function blocApplis(b, sans = sansApplis()) {
@@ -406,7 +415,7 @@ const BLOCS = {
   liste: b => `<ul class="list">${(b.items || []).map(item).join('')}</ul>`,
   // "groupes" splits one checklist into titled parts (a packing list by category).
   cases: b => (b.groupes || [b]).map(g => `${g !== b && g.titre ? `<h3 style="margin:14px 16px 6px">${esc(g.titre)}</h3>` : ''}<ul class="list checks">${(g.items || []).map(it => `<li><label class="check"><input type="checkbox" id="${esc(it.id)}"><span>${it.echeance ? `<span class="due">${esc(it.echeance)}</span>` : ''}${esc(it.texte)}</span></label></li>`).join('')}</ul>`).join(''),
-  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${applis(b)}${champs(b.champs)}`),
+  trajet: b => carte(b, `<p class="route"><span><b>${esc(b.de?.heure)}</b>${esc(b.de?.lieu)}</span><span class="dur">${esc(b.duree || '')} →</span><span><b>${esc(b.a?.heure)}</b>${esc(b.a?.lieu)}</span></p>${lignes(b.lignes)}${liens([...(b.qr ? [{ texte: 'Afficher le QR code du billet', qr: b.qr }] : []), ...(b.wallet ? [{ texte: 'Ouvrir le billet dans Wallet', lien: b.wallet }] : []), ...(b.liens || [])])}${applis(b)}${champs(b.champs)}`, iconeMode(b)),
   texte: b => carte(b, lignes(b.lignes) + liens(b.liens) + champs(b.champs)),
   bandeau: b => `<a class="sejour" href="${esc(lienSur(b.lien || '#'))}" style="display:block;text-decoration:none;color:inherit">${kk(b.k)}<b>${esc(b.texte)}</b>${dd(b.d)}</a>`,
   frise: b => frise(b.etapes || []),
@@ -416,7 +425,9 @@ const BLOCS = {
     return carte(b, (b.lien ? `<a class="direct" ${attrsLien(b)} aria-label="${esc(b.alt || b.k || 'Ouvrir')}">${img}<span class="play" aria-hidden="true">▶</span></a>` : img)
       + (b.texte ? `<p class="d">${esc(b.texte)}</p>` : '') + liens(b.liens));
   },
-  'carte-zoom': b => `<div class="card carte-zoom" data-centre="${esc(JSON.stringify(b.centre || [0, 0]))}">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}
+  // "adaptee": the page already fits a phone (a map one moves with the fingers): shown as it is, without the wide drawing and its zoom buttons.
+  'carte-zoom': b => b.adaptee ? carte(b, `<iframe class="carte-adaptee" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer" title="${esc(b.alt || b.k || 'Carte')}" loading="lazy" src="${esc(/^https:/.test(b.src || '') ? b.src : 'about:blank')}"></iframe>${b.texte ? `<p class="d">${esc(b.texte)}</p>` : ''}${liens(b.liens)}`)
+    : `<div class="card carte-zoom" data-centre="${esc(JSON.stringify(b.centre || [0, 0]))}">${b.k ? `<p class="k">${esc(b.k)}</p>` : ''}
     <div class="carte-wrap" id="carte-wrap"><div class="carte-taille"><iframe class="carte-ski" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" style="width:${+b.largeur || 1800}px;height:${+b.hauteur || 1100}px" title="${esc(b.alt || b.k || 'Carte')}" loading="lazy" src="${esc(/^https:/.test(b.src || '') ? b.src : 'about:blank')}"></iframe></div></div>
     <div class="move"><button type="button" data-zoom="-1" aria-label="Dézoomer la carte">−</button><button type="button" data-zoom="1" aria-label="Zoomer sur la carte">+</button></div>
     ${b.texte ? `<p class="d">${esc(b.texte)}</p>` : ''}${liens(b.liens)}</div>`,
@@ -434,10 +445,11 @@ function apercu(c) {
   const z = g ? zoomCarte(g[0], Math.min(innerWidth, 430) - 32) : 13;
   return `<div class="card plan"><iframe title="${esc('Carte : ' + (lieu || g.join(', ')))}" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=${encodeURIComponent(lieu || g.join(','))}&z=${z}&output=embed"></iframe><p class="hors">Carte indisponible hors connexion.</p></div>`;
 }
+const titreBloc = b => `<h2>${Object.hasOwn(ICONES, b.icone) ? svg(b.icone) : ''}${esc(b.titre)}</h2>`;
 function bloc(b) {
   const corps = apercu(b.carte) + (Object.hasOwn(BLOCS, b.type) ? BLOCS[b.type] : BLOCS.texte)(b), pied = b.pied ? `<p class="foot">${esc(b.pied)}</p>` : '';
-  if (b.pliable) return `<section${id(b)} data-avant><details open><summary><h2>${esc(b.titre)}</h2></summary>${corps}${pied}</details></section>`;
-  return `<section${id(b)}>${b.titre ? `<h2>${esc(b.titre)}</h2>` : ''}${corps}${pied}</section>`;
+  if (b.pliable) return `<section${id(b)} data-avant><details open><summary>${titreBloc(b)}</summary>${corps}${pied}</details></section>`;
+  return `<section${id(b)}>${b.titre ? titreBloc(b) : ''}${corps}${pied}</section>`;
 }
 
 // Programme: one card per day of the stay, dated from "debut". Days not marked "fixe" can swap activities.
@@ -468,6 +480,10 @@ function frise(etapes) {
   };
   return `<div class="tl" style="height:${hours(t1 - t0) * H + shift(Infinity) + 16}px;--h:${H}px"><div class="lane">${etapes.map(seg).join('')}</div></div>`;
 }
+console.assert((IOS ? /apps\.apple\.com\/fr\/app\/id1"/ : /details\?id=a\.b"/).test(attrsLien({ app: 'a.b', ios: 'https://apps.apple.com/fr/app/id1' })) && /href="https:\/\/a\.example" data-app="a\.b"/.test(attrsLien({ lien: 'https://a.example', app: 'a.b' })), 'lien vers la boutique');
+console.assert(/^<svg style="color:#0a84ff"/.test(iconeMode({ k: 'Vol aller' })) && /^<svg style="color:#ff9500"/.test(iconeMode({ mode: 'taxi' })) && iconeMode({ k: 'Navette' }) === ''
+  && /<h2><svg/.test(bloc({ titre: 'Aller', icone: 'aller' })) && /<h2>Aller/.test(bloc({ titre: 'Aller', icone: 'inconnue' }))
+  && /carte-adaptee/.test(bloc({ type: 'carte-zoom', adaptee: true, src: 'https://a.example/' })) && !/data-zoom|carte-wrap/.test(bloc({ type: 'carte-zoom', adaptee: true, src: 'https://a.example/' })) && /about:blank/.test(bloc({ type: 'carte-zoom', adaptee: true, src: 'javascript:1' })), 'icônes des titres et carte adaptée');
 console.assert(/height:72px/.test(frise([{ type: 'train', debut: '2027-02-12T17:08+01:00', fin: '2027-02-12T19:08+01:00', titre: 'x' }])), 'frise : 2 h devraient faire 72 px');
 
 // Header of every page: the trip's photos and title.

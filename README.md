@@ -22,6 +22,7 @@ jour, liens utiles, notes et cases à cocher. Elle s'installe sur l'écran d'acc
 
 - **Dépenses et photos.** Sur l'accueil, « Mes liens » propose d'ajouter le groupe de dépenses (Tricount, Splitwise) et
   l'album photo partagé (Google Photos). Créez-les, copiez leur lien de partage, collez-le : il reste à portée de main.
+- **Trajets.** Chaque trajet porte l'icône de son transport : train, avion, voiture ou bus.
 - **Vols.** Sous chaque vol dont le numéro est connu, « Suivre le vol en direct » ouvre FlightAware ou Flightradar24 sur ce
   vol. Il faut du réseau, et le carnet n'envoie pas d'alerte.
 - **Applis.** Dans Paramètres, « Choisir mes applis » les range par catégories (train, taxi, location de voiture, hébergement,

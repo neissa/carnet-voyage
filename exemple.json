@@ -26,7 +26,7 @@
     {
       "id": "trajet", "titre": "Trajet", "icone": "train",
       "blocs": [
-        { "type": "frise", "titre": "Aller · vendredi 14 mai", "etapes": [
+        { "type": "frise", "titre": "Aller · vendredi 14 mai", "icone": "aller", "etapes": [
           { "type": "taxi", "debut": "2027-05-14T05:00+02:00", "fin": "2027-05-14T05:40+02:00", "titre": "5:00 Taxi vers l'aéroport", "detail": "" },
           { "type": "attente", "debut": "2027-05-14T05:40+02:00", "fin": "2027-05-14T07:10+02:00", "titre": "5:40 Aéroport", "detail": "Enregistrement et contrôles" },
           { "type": "avion", "debut": "2027-05-14T07:10+02:00", "fin": "2027-05-14T08:50+01:00", "titre": "7:10 Vol Paris → Lisbonne", "detail": "Arrivée 8:50 heure locale", "lien": "#vol" }
