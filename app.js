@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 48, date: '2026-12-28T06:54:41+01:00' };
+const APP = { version: 49, date: '2026-12-28T07:31:31+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -1192,7 +1192,8 @@ const QR_NATIF = 'BarcodeDetector' in window;
 let jsqrPret = null;
 const chargerJsQR = () => jsqrPret ||= new Promise((ok, ko) => {
   const s = document.createElement('script');
-  s.src = 'jsqr.js'; s.onload = () => window.jsQR ? ok() : ko(new Error('jsQR')); s.onerror = () => { jsqrPret = null; s.remove(); ko(new Error('jsQR')); };
+  // Something else served in its place (a filter's page) counts as a failed load: the next try fetches it again.
+  s.src = 'jsqr.js'; s.onload = () => window.jsQR ? ok() : s.onerror(); s.onerror = () => { jsqrPret = null; s.remove(); ko(new Error('jsQR')); };
   document.head.append(s);
 });
 // shortcut: saved for offline use by a fetch a few seconds after opening, once the service worker is in charge; a first visit closed at once has no offline reader yet
@@ -1203,17 +1204,19 @@ async function lireQR() {
   }
   ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez le QR code affiché sur l\'autre téléphone : entier dans l\'image, à une vingtaine de centimètres.</p><progress id="scan-jauge" value="0" aria-label="Réception"></progress>');
   garderAllume();
-  const video = sheet.querySelector('video.scan');
-  if (!QR_NATIF) try { await chargerJsQR(); } catch { $('#scan-etat').textContent = 'Le lecteur de QR codes n\'a pas pu être chargé. Vérifiez le réseau, puis réessayez.'; return; }
+  // Kept from the start: the sheet can be closed, and its content gone, while one of the steps below is waiting.
+  const video = sheet.querySelector('video.scan'), etat = $('#scan-etat'), jauge = $('#scan-jauge');
+  if (!QR_NATIF) try { await chargerJsQR(); } catch { etat.textContent = 'Le lecteur de QR codes n\'a pas pu être chargé. Vérifiez le réseau, puis réessayez.'; return; }
+  if (!video.isConnected) return;   // closed while the reader loaded: the phone is not asked for its camera
   // Full HD rather than the default 640 x 480, which spreads a code over too few pixels to read it at arm's length.
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
-  catch { $('#scan-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
+  catch { etat.textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
   // The sheet was closed while the phone asked for the camera: it must not stay on behind it.
   if (!video.isConnected) { stream.getTracks().forEach(t => t.stop()); return; }
   camera = stream;
   const detector = QR_NATIF && new BarcodeDetector({ formats: ['qr_code'] });
-  video.srcObject = stream; await video.play();
+  video.srcObject = stream; await video.play().catch(() => {});   // refused when the sheet closes meanwhile
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d', { willReadFrequently: true });
   // The texts of the codes in view. jsQR reads one code per image: the centre square of the camera image, which is
   // what the preview shows, pixel for pixel up to 1080.
@@ -1230,12 +1233,12 @@ async function lireQR() {
   while (camera === stream) {
     for (const t of await lire()) {
       const m = lireMorceau(t);
-      if (!m) { if (t.startsWith('CV2:')) $('#scan-etat').textContent = 'L\'autre téléphone a une ancienne version de l\'appli. Mettez-la à jour (bouton de mise à jour, tout en bas des Paramètres), puis réaffichez les QR codes.'; continue; }
+      if (!m) { if (t.startsWith('CV2:')) etat.textContent = 'L\'autre téléphone a une ancienne version de l\'appli. Mettez-la à jour (bouton de mise à jour, tout en bas des Paramètres), puis réaffichez les QR codes.'; continue; }
       if (envoi !== m.lot + '/' + m.L) { envoi = m.lot + '/' + m.L; r = reception(m.L); vus = new Set(); }
       if (vus.has(m.s)) continue;
       vus.add(m.s); r.ajoute(m.s, m.data);
-      $('#scan-etat').textContent = `Réception : ${Math.floor(100 * r.rang / r.k)} %. Continuez de viser l'écran.`;
-      $('#scan-jauge').value = r.rang / r.k;
+      etat.textContent = `Réception : ${Math.floor(100 * r.rang / r.k)} %. Continuez de viser l'écran.`;
+      jauge.value = r.rang / r.k;
     }
     if (r && r.rang === r.k) {
       sheet.close();
