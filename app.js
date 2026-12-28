@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 46, date: '2026-12-24T11:56:15+01:00' };
+const APP = { version: 47, date: '2026-12-28T05:47:12+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -905,7 +905,7 @@ document.addEventListener('click', e => {
   sheet.showModal();
 });
 $('#sheet-fermer').addEventListener('click', () => sheet.close());
-sheet.addEventListener('close', () => { $('#sheet-corps').replaceChildren(); camera?.getTracks().forEach(t => t.stop()); camera = null; });
+sheet.addEventListener('close', () => { $('#sheet-corps').replaceChildren(); camera?.getTracks().forEach(t => t.stop()); camera = null; ecranAllume?.release(); ecranAllume = null; });
 
 // QR encoder (byte mode, level M then L), after Project Nayuki's public algorithm (ISO/IEC 18004).
 const QR_ECC = { M: [0, [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],
@@ -1033,13 +1033,16 @@ function qrSvg(mod) {
 // Self-check: version 1-M for "HELLO" is 21 modules with the three finder patterns in place.
 console.assert((m => m.length === 21 && m[0][0] && !m[1][1] && m[2][2] && m[0][20] && m[20][0] && !m[7][7])(qrEncode([...new TextEncoder().encode('HELLO')])), 'QR : motif de base faux');
 
-// ---- Passing the trip to another phone with a series of QR codes ----
-// Payload: {voyage, saisies} as JSON, compressed, in base64, cut into pieces. Each code reads
-// "CARNET:<lot>:<i>/<n>:<piece>"; the screen cycles through them and the other phone keeps every piece it sees,
-// in any order, until it has them all.
-// Fewest codes for the same size of code: base45 text (RFC 9285) fits the QR alphanumeric mode, and level L is enough
-// from one screen to another. 834 characters a code: version 16, 81 modules. Both phones need this version of the app.
-const QR_PREFIX = 'CV2:', MORCEAU = 834;
+// ---- Passing the trip to another phone with a stream of QR codes ----
+// Payload: {voyage, saisies} as JSON, compressed (zlib format: its checksum refuses a payload rebuilt wrong), cut into
+// blocks of BLOC bytes. The codes never repeat: each one carries about half of the blocks XORed together (a fountain
+// code), so the other phone rebuilds the payload from about as many codes as there are blocks, whichever ones it
+// catches. A missed code costs nothing.
+// A code reads "CV3:<lot>:<s>/<L>:<base45>": s numbers the code, L is the length of the payload in bytes.
+// 248 bytes a code: version 10, 57 modules, read from further away and faster than fewer, denser codes. base45 text
+// (RFC 9285) fits the QR alphanumeric mode, and level L is enough from one screen to another.
+// Both phones need this version of the app.
+const BLOC = 248;
 const b45 = {
   to: u8 => { let s = ''; for (let i = 0; i < u8.length; i += 2) { const d = i + 1 < u8.length, x = d ? u8[i] * 256 + u8[i + 1] : u8[i]; s += QR_ALNUM[x % 45] + QR_ALNUM[Math.floor(x / 45) % 45] + (d ? QR_ALNUM[Math.floor(x / 2025)] : ''); } return s; },
   from: s => {
@@ -1072,15 +1075,61 @@ function saisies() {
 // Images inside the file (data:) would need hundreds of codes: they are left out, and the other phone keeps its own photos.
 const sansImages = (k, x) => typeof x === 'string' && x.startsWith('data:') ? undefined : x;
 console.assert(JSON.stringify({ photos: [{ src: 'data:image/jpeg;base64,AA', alt: 'a' }], t: 'x' }, sansImages) === '{"photos":[{"alt":"a"}],"t":"x"}', 'QR : images intégrées retirées');
-async function morceaux(charge) {
-  const z = b45.to(await pipe(new TextEncoder().encode(JSON.stringify(charge, sansImages)), new CompressionStream('deflate-raw')));
-  const lot = Math.random().toString(36).slice(2, 6).toUpperCase(), n = Math.ceil(z.length / MORCEAU);
-  return Array.from({ length: n }, (_, i) => `${QR_PREFIX}${lot}:${i + 1}/${n}:${z.slice(i * MORCEAU, (i + 1) * MORCEAU)}`);
+// Which of the k blocks code s mixes: block s % k, and each other one on a coin toss drawn from s (mulberry32, so
+// both phones toss alike; a generator made of XORs and shifts only would give masks that never add up to k independent ones).
+function melange(s, k) {
+  const m = new Uint8Array(k);
+  for (let j = 0, a = s, t; j < k; j++) {
+    t = a = a + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    m[j] = (t ^ t >>> 14) >>> 31;
+  }
+  m[s % k] = 1;
+  return m;
 }
-const lireMorceau = t => { const m = /^CV2:(\w+):(\d+)\/(\d+):(.*)$/s.exec(t); return m && +m[3] <= 500 && +m[2] >= 1 && +m[2] <= +m[3] ? { lot: m[1], i: +m[2], n: +m[3], data: m[4] } : null; };
-console.assert((m => m.lot === 'AB1' && m.i === 2 && m.n === 3 && m.data === 'XY:Z')(lireMorceau('CV2:AB1:2/3:XY:Z')) && lireMorceau('autre') === null && lireMorceau('CV2:A:1/99999999:X') === null, 'QR : lecture d\'un morceau');
-async function recevoir(pieces) {
-  const o = JSON.parse(new TextDecoder().decode(await pipe(b45.from(pieces.join('')), new DecompressionStream('deflate-raw'), TAILLE_MAX)));
+function morceau(lot, u8, s) {
+  const x = new Uint8Array(BLOC);
+  melange(s, Math.ceil(u8.length / BLOC)).forEach((pris, j) => pris && u8.subarray(j * BLOC, (j + 1) * BLOC).forEach((b, i) => x[i] ^= b));
+  return `CV3:${lot}:${s}/${u8.length}:${b45.to(x)}`;
+}
+// The digit counts bound what a code from anywhere can make this phone allocate.
+const lireMorceau = t => {
+  const m = /^CV3:(\w+):(\d{1,7})\/(\d{1,6}):(.*)$/s.exec(t);
+  try { const data = m && +m[3] && b45.from(m[4]); return data?.length === BLOC ? { lot: m[1], s: +m[2], L: +m[3], data } : null; } catch { return null; }
+};
+// Receiving side: the codes are equations over the blocks, kept in echelon form (Gaussian elimination with XOR alone).
+// Once k of them are independent, "rang" equals k and charge() solves them.
+function reception(L) {
+  const k = Math.ceil(L / BLOC), piv = new Array(k);
+  let rang = 0;
+  return {
+    k, get rang() { return rang; },
+    ajoute(s, data) {
+      const l = new Uint8Array(k + BLOC);
+      l.set(melange(s, k)); l.set(data, k);
+      for (let c = 0; c < k; c++) if (l[c]) {
+        if (!piv[c]) { piv[c] = l; rang++; return; }
+        for (let j = c; j < l.length; j++) l[j] ^= piv[c][j];
+      }
+    },
+    charge() {
+      const u8 = new Uint8Array(k * BLOC);
+      for (let c = k - 1; c >= 0; c--) {
+        for (let d = c + 1; d < k; d++) if (piv[c][d]) for (let j = k; j < k + BLOC; j++) piv[c][j] ^= piv[d][j];
+        u8.set(piv[c].subarray(k), c * BLOC);
+      }
+      return u8.subarray(0, L);
+    },
+  };
+}
+// Self-check: eight blocks rebuilt from the odd-numbered codes alone (the even blocks then come from the tosses only),
+// and codes from elsewhere refused.
+console.assert((() => {
+  const u8 = Uint8Array.from({ length: 8 * BLOC - 9 }, (_, i) => i * i >> 3), r = reception(u8.length);
+  for (let s = 1; r.rang < r.k && s < 99; s += 2) { const m = lireMorceau(morceau('AB1', u8, s)); if (m?.lot !== 'AB1' || m.s !== s || m.L !== u8.length) return false; r.ajoute(m.s, m.data); }
+  return r.rang === 8 && String(r.charge()) === String(u8) && lireMorceau('autre') === null && lireMorceau('CV3:A:1/99999999:X') === null && lireMorceau('CV3:A:1/9:X') === null;
+})(), 'QR : codes fontaine');
+async function recevoir(u8) {
+  const o = JSON.parse(new TextDecoder().decode(await pipe(u8, new DecompressionStream('deflate'), TAILLE_MAX)));
   const v = lireFichier(JSON.stringify(o.voyage)), premier = !DEPOT.voyages.size;
   if (!o.saisies || typeof o.saisies !== 'object') throw new Error('contenu inattendu');
   const id = idVoyage(v);
@@ -1095,8 +1144,13 @@ async function recevoir(pieces) {
   store.set(ACTIF_KEY, id);
   charge(v, premier);
 }
-const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; sheet.showModal(); };
-let camera = null;
+// Safari 16 throws when asked to show a sheet that is already open (the choices, then the codes).
+const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; if (!sheet.open) sheet.showModal(); };
+let camera = null, ecranAllume = null;
+// The screen must not dim or lock while codes are shown or read (an iPhone lets it, camera on or not); closing the
+// sheet lets it sleep again. Asked right after the tap, as Safari refuses later, and again when the app comes back to the front.
+const garderAllume = async () => { try { const v = await navigator.wakeLock?.request('screen'); if (sheet.open) { ecranAllume?.release(); ecranAllume = v; } else v?.release(); } catch {} };
+document.addEventListener('visibilitychange', () => { if (ecranAllume && document.visibilityState === 'visible') garderAllume(); });
 // What to pass on: everything, or the ticked tabs only (sent as a partial update, so the rest of the other phone's trip stays).
 $('#qr-montrer')?.addEventListener('click', () => {
   ouvrir('Transmettre', `<p>Cochez ce que vous voulez transmettre.</p>
@@ -1116,29 +1170,21 @@ $('#qr-montrer')?.addEventListener('click', () => {
   });
 });
 async function montrerQR(charge) {
-  const codes = await morceaux(charge), svgs = codes.map(c => qrEncode([...new TextEncoder().encode(c)], ['L'])).map(m => m && qrSvg(m));
-  if (svgs.some(s => !s)) { ouvrir('QR codes', '<p>Impossible de fabriquer les QR codes.</p>'); return; }
-  ouvrir('Transmettre le voyage', `<div id="qr-vue"></div><p id="qr-num" style="text-align:center;font-weight:600"></p>
-    <div class="move" style="margin:0 16px"><button type="button" data-pas="-1">‹ Précédent</button><button type="button" data-pas="0">Pause</button><button type="button" data-pas="1">Suivant ›</button></div>
-    ${codes.length > 1 ? '<div class="move" style="margin:10px 16px 0"><button type="button" data-lent>Défilement lent</button></div>' : ''}
-    <p>Sur l'autre téléphone, ouvrez l'appli (même vide), touchez « Lire un QR code » et visez cet écran. Les ${codes.length} codes défilent tout seuls ; il les récupère dans n'importe quel ordre. Il affiche les numéros reçus : s'il en manque, revenez dessus avec « Précédent » et « Suivant », ou passez en défilement lent. Il vous demande confirmation avant d'enregistrer.</p>`);
-  let i = 0, auto = codes.length > 1, lent = false, timer;
-  const voir = () => { $('#qr-vue').innerHTML = svgs[i]; $('#qr-num').textContent = `Code ${i + 1} sur ${codes.length}`; };
+  const u8 = await pipe(new TextEncoder().encode(JSON.stringify(charge, sansImages)), new CompressionStream('deflate'));
+  if (u8.length > 999999) { ouvrir('QR codes', '<p>Ce voyage est trop gros pour passer par QR codes. Envoyez plutôt son fichier (bouton « Exporter »).</p>'); return; }
+  const lot = Math.random().toString(36).slice(2, 6).toUpperCase(), plusieurs = u8.length > BLOC;
+  let s = 0, lent = false;
+  ouvrir('Transmettre le voyage', `<div id="qr-vue"></div>
+    ${plusieurs ? '<div class="move" style="margin:10px 16px 0"><button type="button" data-lent aria-pressed="false">Défilement lent</button></div>' : ''}
+    <p>Sur l'autre téléphone, ouvrez l'appli et touchez « Lire un QR code » (« Recevoir un voyage par QR code » si elle est vide), puis visez cet écran, à une vingtaine de centimètres.${plusieurs ? ' Les codes défilent tout seuls et il n\'a pas besoin de les lire tous : il affiche où il en est.' : ''} Il vous demande confirmation avant d'enregistrer.</p>
+    <p class="d">${plusieurs ? 'Si la réception n\'avance pas, montez la luminosité de cet écran ou passez en défilement lent. ' : ''}Si rien ne se passe sur l'autre téléphone, mettez l'appli à jour sur les deux (Paramètres, « Chercher une mise à jour »).</p>`);
+  garderAllume();
+  // A code stays 150 ms: long enough for a camera to catch it whole, and nothing flashes more than three times a second.
+  // The chain ends by itself once the sheet has closed or shows something else.
+  const vue = $('#qr-vue');
+  const voir = () => { if (!vue.isConnected) return; vue.innerHTML = qrSvg(qrEncode([...new TextEncoder().encode(morceau(lot, u8, s++))], ['L'])); if (plusieurs) setTimeout(voir, lent ? 450 : 150); };
   voir();
-  const lancer = () => { clearInterval(timer); timer = setInterval(() => { if (auto && sheet.open) { i = (i + 1) % codes.length; voir(); } }, lent ? 3000 : 1000); };
-  lancer();
-  sheet.addEventListener('close', () => clearInterval(timer), { once: true });
-  // .onclick, not addEventListener: the sheet's body outlives each opening, and listeners would pile up.
-  $('#sheet-corps').onclick = e => {
-    const l = e.target.closest('[data-lent]');
-    if (l) { lent = !lent; l.textContent = lent ? 'Défilement normal' : 'Défilement lent'; lancer(); return; }
-    const b = e.target.closest('[data-pas]');
-    if (!b) return;
-    const d = +b.dataset.pas;
-    if (d === 0) { auto = !auto; b.textContent = auto ? 'Pause' : 'Défiler'; return; }
-    auto = false; sheet.querySelector('[data-pas="0"]').textContent = 'Défiler';
-    i = (i + d + codes.length) % codes.length; voir();
-  };
+  sheet.querySelector('[data-lent]')?.addEventListener('click', e => { lent = !lent; e.target.setAttribute('aria-pressed', lent); });
 }
 // Browsers without a built-in QR reader (every browser on iPhone): the jsQR library, fetched only there.
 const QR_NATIF = 'BarcodeDetector' in window;
@@ -1154,44 +1200,46 @@ async function lireQR() {
   if (!navigator.mediaDevices?.getUserMedia) {
     ouvrir('Lire un QR code', '<p>Ce navigateur ne donne pas accès à l\'appareil photo. Ouvrez l\'appli dans Safari sur iPhone ou dans Chrome sur Android.</p>'); return;
   }
-  ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez les QR codes affichés sur l\'autre téléphone.</p><p id="scan-codes" class="codes" aria-hidden="true"></p>');
+  ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez le QR code affiché sur l\'autre téléphone : entier dans l\'image, à une vingtaine de centimètres.</p><progress id="scan-jauge" value="0" aria-label="Réception"></progress>');
+  garderAllume();
   if (!QR_NATIF) try { await chargerJsQR(); } catch { $('#scan-etat').textContent = 'Le lecteur de QR codes n\'a pas pu être chargé. Vérifiez le réseau, puis réessayez.'; return; }
-  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  // Full HD rather than the default 640 x 480, which spreads a code over too few pixels to read it at arm's length.
+  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
   catch { $('#scan-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
   const video = sheet.querySelector('video.scan'), detector = QR_NATIF && new BarcodeDetector({ formats: ['qr_code'] }), stream = camera;
   video.srcObject = stream; await video.play();
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d', { willReadFrequently: true });
-  // The texts of the codes in view. jsQR reads one code per image, from a copy at most 1000 px on its long side.
+  // The texts of the codes in view. jsQR reads one code per image: the centre square of the camera image, which is
+  // what the preview shows, pixel for pixel up to 1080.
   const lire = async () => {
     if (detector) return (await detector.detect(video).catch(() => [])).map(c => c.rawValue);
-    const k = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
-    if (!w || !h) return [];
-    toile.width = w; toile.height = h; ctx.drawImage(video, 0, 0, w, h);
-    const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+    const w = video.videoWidth, h = video.videoHeight, c = Math.min(w, h), n = Math.min(c, 1080);
+    if (!c) return [];
+    if (toile.width !== n) toile.width = toile.height = n;
+    ctx.drawImage(video, (w - c) / 2, (h - c) / 2, c, c, 0, 0, n, n);
+    const r = window.jsQR(ctx.getImageData(0, 0, n, n).data, n, n, { inversionAttempts: 'dontInvert' });
     return r?.data ? [r.data] : [];
   };
-  let lot = null, recus = [];
+  let envoi = '', r = null, vus = null;
   while (camera === stream) {
     for (const t of await lire()) {
       const m = lireMorceau(t);
-      if (!m) continue;
-      if (m.lot !== lot) { lot = m.lot; recus = new Array(m.n); }
-      recus[m.i - 1] = m.data;
+      if (!m) { if (t.startsWith('CV2:')) $('#scan-etat').textContent = 'L\'autre téléphone a une ancienne version de l\'appli. Mettez-la à jour (Paramètres, « Chercher une mise à jour »), puis réaffichez les QR codes.'; continue; }
+      if (envoi !== m.lot + '/' + m.L) { envoi = m.lot + '/' + m.L; r = reception(m.L); vus = new Set(); }
+      if (vus.has(m.s)) continue;
+      vus.add(m.s); r.ajoute(m.s, m.data);
+      $('#scan-etat').textContent = `Réception : ${Math.floor(100 * r.rang / r.k)} %. Continuez de viser l'écran.`;
+      $('#scan-jauge').value = r.rang / r.k;
     }
-    const n = recus.filter(Boolean).length;
-    if (lot) {
-      const manque = Array.from(recus, (r, k) => r ? 0 : k + 1).filter(Boolean);
-      $('#scan-etat').textContent = `${n} code${n > 1 ? 's' : ''} sur ${recus.length} reçu${n > 1 ? 's' : ''}.` + (manque.length && manque.length <= 8 ? ` Il manque : ${manque.join(', ')}.` : ' Continuez de viser l\'écran.');
-      $('#scan-codes').innerHTML = Array.from(recus, (r, k) => `<span${r ? ' class="ok"' : ''}>${k + 1}</span>`).join('');
-    }
-    if (lot && n === recus.length) {
+    if (r && r.rang === r.k) {
       sheet.close();
       if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
-      try { await recevoir(recus); location.reload(); }
+      try { await recevoir(r.charge()); location.reload(); }
       catch (err) { alert(/^(cette mise à jour|la mémoire)/.test(err?.message) ? 'Impossible : ' + err.message : 'Les QR codes n\'ont pas pu être lus en entier. Réessayez.'); }
       return;
     }
-    await new Promise(r => setTimeout(r, 200));
+    // One reading per camera image; the timer alone where the browser cannot tell, and as a net if images stop coming.
+    await new Promise(ok => { video.requestVideoFrameCallback?.(ok); setTimeout(ok, video.requestVideoFrameCallback ? 100 : 40); });
   }
 }
 $('#qr-lire')?.addEventListener('click', lireQR);

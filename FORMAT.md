@@ -24,8 +24,8 @@ Exemple complet et court : [`exemple.json`](exemple.json). Partir de lui est le 
   en haut et en bas sur un grand écran, sur les côtés sur un petit téléphone. Neuf photos de ce format font environ
   200 Ko, ce qui reste sous la limite d'un million de caractères du fichier.
 - Champs facultatifs : les omettre plutôt que de les laisser vides.
-- Restez compact : le fichier est copié d'un téléphone à l'autre par QR codes, environ un code par 300 octets de
-  JSON compressé (un voyage de 30 Ko donne une trentaine de codes).
+- Restez compact : le fichier est copié d'un téléphone à l'autre par QR codes, environ un code par 250 octets de
+  JSON compressé, à six ou sept codes par seconde (un voyage de 30 Ko demande une quarantaine de codes).
 - Les informations personnelles (numéros de réservation, montants, noms) n'ont leur place que dans ce fichier,
   jamais dans le dépôt public.
 
