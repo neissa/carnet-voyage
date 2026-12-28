@@ -1,5 +1,5 @@
 // Offline cache for the trip notebook. Bump VERSION when any file changes.
-const VERSION = 'carnet-v47';
+const VERSION = 'carnet-v48';
 // Photos named in a trip file are cached the first time they are shown (see fetch below).
 const FILES = ['./', 'index.html', 'depart.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
@@ -9,7 +9,10 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
+  // jsqr.js is not in FILES (only phones without a built-in QR reader fetch it): its saved copy moves to the new cache,
+  // or an iPhone updated just before going offline could not read QR codes.
+  e.waitUntil(caches.match('jsqr.js').then(async r => r && (await caches.open(VERSION)).put('jsqr.js', r)).catch(() => {})
+    .then(() => caches.keys())
     .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });

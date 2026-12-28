@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 47, date: '2026-12-28T05:47:12+01:00' };
+const APP = { version: 48, date: '2026-12-28T06:54:41+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -1144,8 +1144,9 @@ async function recevoir(u8) {
   store.set(ACTIF_KEY, id);
   charge(v, premier);
 }
-// Safari 16 throws when asked to show a sheet that is already open (the choices, then the codes).
-const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; if (!sheet.open) sheet.showModal(); };
+// Safari 16 throws when asked to show a sheet that is already open (the choices, then the codes). Back to the top
+// once shown: the sheet keeps the scroll of its previous content, which would cut the top off a QR code.
+const ouvrir = (titre, html) => { $('#sheet-titre').textContent = titre; $('#sheet-corps').innerHTML = html; if (!sheet.open) sheet.showModal(); $('#sheet-corps').scrollTop = 0; };
 let camera = null, ecranAllume = null;
 // The screen must not dim or lock while codes are shown or read (an iPhone lets it, camera on or not); closing the
 // sheet lets it sleep again. Asked right after the tap, as Safari refuses later, and again when the app comes back to the front.
@@ -1177,7 +1178,7 @@ async function montrerQR(charge) {
   ouvrir('Transmettre le voyage', `<div id="qr-vue"></div>
     ${plusieurs ? '<div class="move" style="margin:10px 16px 0"><button type="button" data-lent aria-pressed="false">Défilement lent</button></div>' : ''}
     <p>Sur l'autre téléphone, ouvrez l'appli et touchez « Lire un QR code » (« Recevoir un voyage par QR code » si elle est vide), puis visez cet écran, à une vingtaine de centimètres.${plusieurs ? ' Les codes défilent tout seuls et il n\'a pas besoin de les lire tous : il affiche où il en est.' : ''} Il vous demande confirmation avant d'enregistrer.</p>
-    <p class="d">${plusieurs ? 'Si la réception n\'avance pas, montez la luminosité de cet écran ou passez en défilement lent. ' : ''}Si rien ne se passe sur l'autre téléphone, mettez l'appli à jour sur les deux (Paramètres, « Chercher une mise à jour »).</p>`);
+    <p class="d">${plusieurs ? 'Si la réception n\'avance pas, montez la luminosité de cet écran ou passez en défilement lent. ' : ''}Si rien ne se passe sur l'autre téléphone, mettez l'appli à jour sur les deux (bouton de mise à jour, tout en bas des Paramètres, ou de la page si l'appli est vide).</p>`);
   garderAllume();
   // A code stays 150 ms: long enough for a camera to catch it whole, and nothing flashes more than three times a second.
   // The chain ends by itself once the sheet has closed or shows something else.
@@ -1202,11 +1203,16 @@ async function lireQR() {
   }
   ouvrir('Lire les QR codes', '<video class="scan" playsinline muted></video><p id="scan-etat">Visez le QR code affiché sur l\'autre téléphone : entier dans l\'image, à une vingtaine de centimètres.</p><progress id="scan-jauge" value="0" aria-label="Réception"></progress>');
   garderAllume();
+  const video = sheet.querySelector('video.scan');
   if (!QR_NATIF) try { await chargerJsQR(); } catch { $('#scan-etat').textContent = 'Le lecteur de QR codes n\'a pas pu être chargé. Vérifiez le réseau, puis réessayez.'; return; }
   // Full HD rather than the default 640 x 480, which spreads a code over too few pixels to read it at arm's length.
-  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
   catch { $('#scan-etat').textContent = 'Pas d\'accès à l\'appareil photo. Autorisez-le pour cette appli, puis réessayez.'; return; }
-  const video = sheet.querySelector('video.scan'), detector = QR_NATIF && new BarcodeDetector({ formats: ['qr_code'] }), stream = camera;
+  // The sheet was closed while the phone asked for the camera: it must not stay on behind it.
+  if (!video.isConnected) { stream.getTracks().forEach(t => t.stop()); return; }
+  camera = stream;
+  const detector = QR_NATIF && new BarcodeDetector({ formats: ['qr_code'] });
   video.srcObject = stream; await video.play();
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d', { willReadFrequently: true });
   // The texts of the codes in view. jsQR reads one code per image: the centre square of the camera image, which is
@@ -1215,7 +1221,7 @@ async function lireQR() {
     if (detector) return (await detector.detect(video).catch(() => [])).map(c => c.rawValue);
     const w = video.videoWidth, h = video.videoHeight, c = Math.min(w, h), n = Math.min(c, 1080);
     if (!c) return [];
-    if (toile.width !== n) toile.width = toile.height = n;
+    if (toile.width !== n || toile.height !== n) toile.width = toile.height = n;   // a new canvas is 300 x 150
     ctx.drawImage(video, (w - c) / 2, (h - c) / 2, c, c, 0, 0, n, n);
     const r = window.jsQR(ctx.getImageData(0, 0, n, n).data, n, n, { inversionAttempts: 'dontInvert' });
     return r?.data ? [r.data] : [];
@@ -1224,7 +1230,7 @@ async function lireQR() {
   while (camera === stream) {
     for (const t of await lire()) {
       const m = lireMorceau(t);
-      if (!m) { if (t.startsWith('CV2:')) $('#scan-etat').textContent = 'L\'autre téléphone a une ancienne version de l\'appli. Mettez-la à jour (Paramètres, « Chercher une mise à jour »), puis réaffichez les QR codes.'; continue; }
+      if (!m) { if (t.startsWith('CV2:')) $('#scan-etat').textContent = 'L\'autre téléphone a une ancienne version de l\'appli. Mettez-la à jour (bouton de mise à jour, tout en bas des Paramètres), puis réaffichez les QR codes.'; continue; }
       if (envoi !== m.lot + '/' + m.L) { envoi = m.lot + '/' + m.L; r = reception(m.L); vus = new Set(); }
       if (vus.has(m.s)) continue;
       vus.add(m.s); r.ajoute(m.s, m.data);
