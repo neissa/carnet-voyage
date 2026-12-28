@@ -18,7 +18,7 @@ function memoirePleine() {
   document.body.prepend(b);
 }
 // Release of the app, also in version.json (what is online) and in sw.js (the offline cache).
-const APP = { version: 49, date: '2026-12-28T07:31:31+01:00' };
+const APP = { version: 50, date: '2026-12-28T07:54:00+01:00' };
 const URL_APPLI = location.origin + location.pathname.replace(/[^/]*$/, '');   // the app's own address, without trip, tab or query
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // The trip file may come from someone else: only plain web, phone, mail and in-page links, and same-site, web or embedded images.
@@ -1240,7 +1240,8 @@ async function lireQR() {
       etat.textContent = `Réception : ${Math.floor(100 * r.rang / r.k)} %. Continuez de viser l'écran.`;
       jauge.value = r.rang / r.k;
     }
-    if (r && r.rang === r.k) {
+    // Not once the sheet has been closed (the built-in detector can answer after that): nothing is asked any more.
+    if (camera === stream && r && r.rang === r.k) {
       sheet.close();
       if (!confirm('Enregistrer ce qui a été reçu ? Un voyage entier remplace celui du même nom, avec ses notes et cases cochées. Un envoi partiel ne remplace que les onglets reçus.')) return;
       try { await recevoir(r.charge()); location.reload(); }
